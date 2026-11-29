@@ -1,9 +1,8 @@
 # Daily AI Morning Brief
 
 Automated 6:00 a.m. episode: fetch AI news, edit a 5-minute script, narrate with
-Edge TTS male voice, render a beat-synced whiteboard with news images and an
-animated host portrait, and write the MP4 to
-`~/Downloads/VideoAgentNews`. YouTube upload is off by default.
+Edge TTS male voice, render a beat-synced whiteboard with a story agenda, news images and
+burned-in captions, and write the MP4 to `~/Downloads/VideoAgentNews`. YouTube upload is off by default.
 
 ## Output
 
@@ -78,8 +77,6 @@ model cannot invent a URL silently.
 
 ## Notes
 
-- The host portrait breathes and sways; lip-sync is a later upgrade that needs a
-  third-party avatar service.
-- No captions are burned into the whiteboard; upload `captions.srt` to YouTube
-  or use auto captions.
+- There is no host portrait in the video; the format is pure whiteboard.
+- Captions are burned into the bottom band; `captions.srt` is also available.
 - Cost per episode is one LLM call plus Edge TTS; no paid video model is used.

@@ -1,14 +1,14 @@
 # Daily AI Morning Brief
 
-Every day at 06:00, fetch AI news and produce a five-minute English whiteboard briefing hosted by a fixed illustrated portrait. Every story keeps its real source link.
+Every day at 06:00, fetch AI news and produce a five-minute English whiteboard briefing. The opening lists the day's stories, captions are burned in, and every story keeps its real source link.
 
 ## Pipeline
 
 1. **Fetch**: newest arXiv `cs.AI` / `cs.LG` / `cs.CL` papers, plus OpenAI News, Anthropic News, Google DeepMind, Hugging Face and TechCrunch AI RSS/pages.
 2. **Edit**: call the DashScope-compatible LLM configured in `services/api/.env`; select five stories and write a 650–720 word script. Every URL must come from the fetched candidate set.
 3. **Narrate**: Edge TTS `en-US-AndrewNeural` male voice; one audio/SRT per beat so the whiteboard and narration stay in lockstep.
-4. **Whiteboard**: render 1920×1080 slides with Chrome headless: heading, bullets revealed per beat, a news/paper image, source domain and an animated host portrait.
-5. **Compose**: concatenate the sections with FFmpeg, emit a 1080p MP4 plus `captions.srt`, `description.txt` and `sources.json`.
+4. **Whiteboard**: render 1920×1080 slides with Chrome headless: heading, a five-story agenda on the opener, bullets revealed per beat, a news/paper image and source domain.
+5. **Compose**: concatenate the sections with FFmpeg, burn the bottom captions, and emit a 1080p MP4 plus `captions.srt`, `description.txt` and `sources.json`.
 6. **Publish**: local-only by default under `~/Downloads/VideoAgentNews`; YouTube upload is opt-in.
 
 ## Run
@@ -45,7 +45,7 @@ Create a Desktop-app OAuth client in Google Cloud, enable YouTube Data API v3, p
 
 ## Limits
 
-- The host portrait gently breathes and sways; there is no lip-sync.
+- There is no host portrait in the video; it is a pure whiteboard briefing.
 - When uploads are enabled they default to unlisted; switch to public after review.
-- Captions are not burned into the whiteboard; upload `captions.srt` or use YouTube auto-captions.
+- Captions are burned into a bottom band; `captions.srt` is also kept.
 - Each episode costs one LLM call plus Edge TTS; no paid video model is used.

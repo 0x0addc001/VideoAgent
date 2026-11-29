@@ -28,9 +28,6 @@ import httpx
 from bs4 import BeautifulSoup
 
 ROOT = Path(__file__).resolve().parents[2]
-PORTRAIT = Path(
-    "/Users/jerryli/Documents/GitHub/0x0addc001/0x0addc001.github.io/assets/portrait-dark-opaque-inset.png"
-)
 CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
 VOICE = "en-US-AndrewNeural"
 OUTPUT_ROOT = Path.home() / "Downloads" / "VideoAgentNews"
@@ -295,7 +292,8 @@ async def render_audio(text: str, directory: Path, stem: str, rate: str = "+0%")
 
     audio = directory / f"{stem}.mp3"
     subtitle = directory / f"{stem}.srt"
-    text = text.replace("*", "").replace("_", "").replace("—", ", ")
+    text = text.replace("*", "").replace("_", "").replace(" — ", ", ").replace("—", ", ")
+    text = re.sub(r"\s+,", ",", text)
     for attempt in range(5):
         try:
             communicate = edge_tts.Communicate(text, VOICE, rate=rate)
@@ -307,8 +305,7 @@ async def render_audio(text: str, directory: Path, stem: str, rate: str = "+0%")
                             handle.write(chunk["data"])
                         elif chunk["type"] in {"WordBoundary", "SentenceBoundary"}:
                             submaker.feed(chunk)
-            if not subtitle.exists():
-                subtitle.write_text(submaker.get_srt(), encoding="utf-8")
+            subtitle.write_text(submaker.get_srt(), encoding="utf-8")
             actual = duration(audio)
             expected = max(2.0, len(text.split()) / 3.2)
             if actual < expected * 0.55:
@@ -482,8 +479,14 @@ def slide_html(section: dict, *, date_label: str, kind: str, index: int, total: 
     if kind == "intro":
         heading = "Good morning."
         bullets = []
-        section = {**section, "subtitle": f"AI Morning Brief · {total} stories · 5 minutes"}
+        section = {**section, "subtitle": f"Today's agenda · {total} stories · 5 minutes"}
     bullets_html = "".join(f"<li>{item}</li>" for item in bullets)
+    agenda = section.get("agenda", []) if kind == "intro" else []
+    agenda_html = "".join(
+        f'<li><span class="idx">{number + 1}</span>{html.escape(str(item))}</li>'
+        for number, item in enumerate(agenda)
+    )
+    agenda_block = f'<ol class="agenda">{agenda_html}</ol>' if agenda else bullets_html
     source = html.escape(section.get("source", ""))
     url = section.get("url", "")
     host = html.escape(urlparse(url).netloc.replace("www.", "")) if url else ""
@@ -522,8 +525,11 @@ h1 {{ margin:8px 0 22px; font-size:68px; line-height:1.02; max-width:1080px; }}
 ul {{ margin:0; padding-left:44px; }}
 li {{ font-size:30px; line-height:1.38; margin:0 0 12px; max-width:1040px; }}
 li.current {{ background:linear-gradient(transparent 68%, #ffe66d 68%); }}
+.agenda {{ list-style:none; padding:0; margin:18px 0 0; display:grid; gap:12px; max-width:1420px; }}
+.agenda li {{ font-size:31px; line-height:1.2; padding-left:18px; border-left:6px solid var(--blue); }}
+.agenda .idx {{ display:inline-block; min-width:34px; color:var(--red); font-family:"Chalkboard",cursive; font-size:26px; }}
 li::marker {{ color:var(--red); }}
-.source {{ position:absolute; left:88px; bottom:82px; font-size:24px; color:#6c665b; max-width:1150px; }}
+.source {{ position:absolute; left:88px; bottom:210px; font-size:24px; color:#6c665b; max-width:1150px; }}
 .source b {{ color:var(--blue); }}
 .news {{ position:absolute; right:80px; top:150px; width:400px; height:250px; object-fit:cover; border:10px solid #fff; box-shadow:0 14px 30px rgba(0,0,0,.22); transform:rotate(2.2deg); background:#fff; }}
 .sticky {{ position:absolute; right:88px; top:190px; width:290px; padding:24px 22px; background:#fff3a8; transform:rotate(2.4deg); box-shadow:0 10px 24px rgba(0,0,0,.12); font-size:27px; line-height:1.35; color:#3b3425; }}
@@ -531,7 +537,7 @@ li::marker {{ color:var(--red); }}
 .badge {{ position:absolute; right:88px; top:170px; font-size:22px; letter-spacing:.12em; color:var(--blue); text-transform:uppercase; }}
 .intro h1 {{ font-size:120px; max-width:1280px; }}
 .intro .sub {{ font-size:38px; color:#5b554a; margin-top:22px; }}
-.footer {{ position:absolute; left:88px; bottom:34px; font-size:20px; color:#8a8375; letter-spacing:.08em; }}
+.footer {{ position:absolute; left:88px; bottom:170px; font-size:20px; color:#8a8375; letter-spacing:.08em; }}
 </style>
 <div class="top"><span class="dot"></span> {tag}</div>
 <div class="date">{html.escape(date_label)}</div>
@@ -540,7 +546,7 @@ li::marker {{ color:var(--red); }}
   {f'<div class="number">{number}</div>' if number else ''}
   <h1>{heading}</h1>
   {f'<div class="sub">{html.escape(section.get("subtitle", ""))}</div>' if section.get("subtitle") else ''}
-  <ul>{bullets_html}</ul>
+  {f'<ol class="agenda">{agenda_html}</ol>' if agenda else f'<ul>{bullets_html}</ul>'}
 </div>
 {f'<div class="source"><b>{source}</b> · {host}{short_url}</div>' if url else ''}
 {image_html}
@@ -578,16 +584,9 @@ def build_segment(slide: Path, audio: Path, target: Path) -> None:
         [
             "ffmpeg", "-y", "-loglevel", "error",
             "-loop", "1", "-i", str(slide),
-            "-loop", "1", "-i", str(PORTRAIT),
             "-i", str(audio),
-            "-filter_complex",
-            "[1:v]scale=-1:600,format=rgba[host];"
-            "[0:v][host]overlay="
-            "x='1440+12*sin(2*PI*t/4.5)':"
-            "y='420+22*sin(2*PI*t/4.5)'"
-            ",format=yuv420p,fade=t=in:st=0:d=0.25[v]",
-            "-map", "[v]", "-map", "2:a",
             "-t", f"{seconds:.3f}",
+            "-vf", "scale=1920:1080,format=yuv420p,fade=t=in:st=0:d=0.25",
             "-r", "30",
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
             "-c:a", "aac", "-b:a", "128k",
@@ -630,12 +629,12 @@ def write_ass(source: Path, target: Path) -> None:
 ScriptType: v4.00+
 PlayResX: 1920
 PlayResY: 1080
-WrapStyle: 2
+WrapStyle: 0
 ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,Helvetica,30,&H00FFFFFF,&H000000FF,&H90000000,&H90000000,0,0,0,0,100,100,0,0,3,1.5,0,2,80,80,52,1
+Style: Default,Helvetica,26,&H00FFFFFF,&H000000FF,&H90000000,&H90000000,0,0,0,0,100,100,0,0,3,1.2,0,2,180,180,26,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -720,7 +719,8 @@ def main() -> None:
         print(f"  story-{index + 1}: {'image' if story['image'] else 'no image'}")
 
     print("[4/6] narration")
-    sections: list[tuple[str, dict]] = [("intro", data["intro"])]
+    intro = {**data["intro"], "agenda": [story["heading"] for story in data["stories"]]}
+    sections: list[tuple[str, dict]] = [("intro", intro)]
     for story_index, story in enumerate(data["stories"]):
         visible: list[str] = []
         for beat_index, beat in enumerate(story["beats"]):
@@ -792,7 +792,11 @@ def main() -> None:
     captions = work / "captions.ass"
     write_ass(full_srt, captions)
     final = out / f"AI-Morning-Brief-{args.date}.mp4"
-    shutil.copyfile(merged, final)
+    try:
+        burn_subtitles(merged, captions, final)
+    except Exception as exc:
+        print(f"[subs] burn failed, keeping raw video: {exc}")
+        shutil.copyfile(merged, final)
     print(f"[video] {final} ({duration(final):.1f}s)")
 
     description_lines = [

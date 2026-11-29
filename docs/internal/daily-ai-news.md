@@ -1,14 +1,14 @@
 # 每日 AI 晨会视频
 
-每天 06:00 自动抓取 AI 新闻，生成一条约 5 分钟的英文白板讲解视频，主持人使用固定立绘，选题附带真实链接。
+每天 06:00 自动抓取 AI 新闻，生成一条约 5 分钟的英文白板讲解视频；开头先列今日目录，字幕烧进画面，选题附带真实链接。
 
 ## 流水线
 
 1. **抓取**：arXiv `cs.AI` / `cs.LG` / `cs.CL` 最新论文，OpenAI News、Anthropic News、Google DeepMind、Hugging Face、TechCrunch AI 的 RSS/页面。
 2. **编辑**：调用 `services/api/.env` 中配置的 DashScope 兼容 LLM，选出 5 条，写 650–720 词口播稿；所有 URL 必须来自抓取候选集。
 3. **配音**：Edge TTS `en-US-AndrewNeural` 男声；每个讲解节拍单独生成音频和 SRT，画面与声音逐拍对齐。
-4. **白板**：Chrome headless 渲染 1920×1080 白板页，包含标题、逐条出现的要点、新闻/论文配图、来源域名和动态主持人立绘。
-5. **合成**：FFmpeg 拼接分段，输出 1080p MP4，并保留 `captions.srt`、`description.txt`、`sources.json`。
+4. **白板**：Chrome headless 渲染 1920×1080 白板页，包含标题、开头的 5 条目录、逐条出现的要点、新闻/论文配图和来源域名。
+5. **合成**：FFmpeg 拼接分段，烧入底部字幕，输出 1080p MP4，并保留 `captions.srt`、`description.txt`、`sources.json`。
 6. **发布**：默认只写入 `~/Downloads/VideoAgentNews`；需要时再开启 YouTube 上传。
 
 ## 运行
@@ -45,7 +45,7 @@ uv run --with google-api-python-client --with google-auth-oauthlib \
 
 ## 限制
 
-- 主持人立绘会做轻微呼吸/摆动，但不做口型同步。
+- 画面不出现人物立绘，纯白板讲解。
 - 开启自动上传后默认 unlisted，确认后再改 public。
-- 不把字幕烧进白板；上传 `captions.srt` 或使用 YouTube 自动字幕。
+- 字幕烧在底部条带；同时保留 `captions.srt`。
 - 每期成本为一次 LLM 调用和 Edge TTS，不调用付费视频模型。

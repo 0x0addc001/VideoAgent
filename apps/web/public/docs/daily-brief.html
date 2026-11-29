@@ -34,14 +34,14 @@
         </nav>
       </aside>
       <article class="document"><h1 id="daily-ai-morning-brief">Daily AI Morning Brief</h1>
-<p>Every day at 06:00, fetch AI news and produce a five-minute English whiteboard briefing hosted by a fixed illustrated portrait. Every story keeps its real source link.</p>
+<p>Every day at 06:00, fetch AI news and produce a five-minute English whiteboard briefing. The opening lists the day's stories, captions are burned in, and every story keeps its real source link.</p>
 <h2 id="pipeline">Pipeline</h2>
 <ol>
 <li><strong>Fetch</strong>: newest arXiv <code>cs.AI</code> / <code>cs.LG</code> / <code>cs.CL</code> papers, plus OpenAI News, Anthropic News, Google DeepMind, Hugging Face and TechCrunch AI RSS/pages.</li>
 <li><strong>Edit</strong>: call the DashScope-compatible LLM configured in <code>services/api/.env</code>; select five stories and write a 650–720 word script. Every URL must come from the fetched candidate set.</li>
 <li><strong>Narrate</strong>: Edge TTS <code>en-US-AndrewNeural</code> male voice; one audio/SRT per beat so the whiteboard and narration stay in lockstep.</li>
-<li><strong>Whiteboard</strong>: render 1920×1080 slides with Chrome headless: heading, bullets revealed per beat, a news/paper image, source domain and an animated host portrait.</li>
-<li><strong>Compose</strong>: concatenate the sections with FFmpeg, emit a 1080p MP4 plus <code>captions.srt</code>, <code>description.txt</code> and <code>sources.json</code>.</li>
+<li><strong>Whiteboard</strong>: render 1920×1080 slides with Chrome headless: heading, a five-story agenda on the opener, bullets revealed per beat, a news/paper image and source domain.</li>
+<li><strong>Compose</strong>: concatenate the sections with FFmpeg, burn the bottom captions, and emit a 1080p MP4 plus <code>captions.srt</code>, <code>description.txt</code> and <code>sources.json</code>.</li>
 <li><strong>Publish</strong>: local-only by default under <code>~/Downloads/VideoAgentNews</code>; YouTube upload is opt-in.</li>
 </ol>
 <h2 id="run">Run</h2>
@@ -61,9 +61,9 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.videoagent.daily-ai-
 <p>Create a Desktop-app OAuth client in Google Cloud, enable YouTube Data API v3, place the JSON at <code>~/.config/videoagent/youtube-client.json</code>, then approve the URL. The token lives at <code>~/.config/videoagent/youtube-token.json</code> and never enters the repository.</p>
 <h2 id="limits">Limits</h2>
 <ul>
-<li>The host portrait gently breathes and sways; there is no lip-sync.</li>
+<li>There is no host portrait in the video; it is a pure whiteboard briefing.</li>
 <li>When uploads are enabled they default to unlisted; switch to public after review.</li>
-<li>Captions are not burned into the whiteboard; upload <code>captions.srt</code> or use YouTube auto-captions.</li>
+<li>Captions are burned into a bottom band; <code>captions.srt</code> is also kept.</li>
 <li>Each episode costs one LLM call plus Edge TTS; no paid video model is used.</li>
 </ul></article>
     </main>

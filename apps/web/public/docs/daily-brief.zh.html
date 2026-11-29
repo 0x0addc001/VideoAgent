@@ -34,14 +34,14 @@
         </nav>
       </aside>
       <article class="document"><h1 id="每日-ai-晨会视频">每日 AI 晨会视频</h1>
-<p>每天 06:00 自动抓取 AI 新闻，生成一条约 5 分钟的英文白板讲解视频，主持人使用固定立绘，选题附带真实链接。</p>
+<p>每天 06:00 自动抓取 AI 新闻，生成一条约 5 分钟的英文白板讲解视频；开头先列今日目录，字幕烧进画面，选题附带真实链接。</p>
 <h2 id="流水线">流水线</h2>
 <ol>
 <li><strong>抓取</strong>：arXiv <code>cs.AI</code> / <code>cs.LG</code> / <code>cs.CL</code> 最新论文，OpenAI News、Anthropic News、Google DeepMind、Hugging Face、TechCrunch AI 的 RSS/页面。</li>
 <li><strong>编辑</strong>：调用 <code>services/api/.env</code> 中配置的 DashScope 兼容 LLM，选出 5 条，写 650–720 词口播稿；所有 URL 必须来自抓取候选集。</li>
 <li><strong>配音</strong>：Edge TTS <code>en-US-AndrewNeural</code> 男声；每个讲解节拍单独生成音频和 SRT，画面与声音逐拍对齐。</li>
-<li><strong>白板</strong>：Chrome headless 渲染 1920×1080 白板页，包含标题、逐条出现的要点、新闻/论文配图、来源域名和动态主持人立绘。</li>
-<li><strong>合成</strong>：FFmpeg 拼接分段，输出 1080p MP4，并保留 <code>captions.srt</code>、<code>description.txt</code>、<code>sources.json</code>。</li>
+<li><strong>白板</strong>：Chrome headless 渲染 1920×1080 白板页，包含标题、开头的 5 条目录、逐条出现的要点、新闻/论文配图和来源域名。</li>
+<li><strong>合成</strong>：FFmpeg 拼接分段，烧入底部字幕，输出 1080p MP4，并保留 <code>captions.srt</code>、<code>description.txt</code>、<code>sources.json</code>。</li>
 <li><strong>发布</strong>：默认只写入 <code>~/Downloads/VideoAgentNews</code>；需要时再开启 YouTube 上传。</li>
 </ol>
 <h2 id="运行">运行</h2>
@@ -61,9 +61,9 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.videoagent.daily-ai-
 <p>在 Google Cloud 创建 Desktop-app OAuth client，启用 YouTube Data API v3，把 JSON 放到 <code>~/.config/videoagent/youtube-client.json</code>，再完成授权。Token 保存在 <code>~/.config/videoagent/youtube-token.json</code>，不会进入仓库。</p>
 <h2 id="限制">限制</h2>
 <ul>
-<li>主持人立绘会做轻微呼吸/摆动，但不做口型同步。</li>
+<li>画面不出现人物立绘，纯白板讲解。</li>
 <li>开启自动上传后默认 unlisted，确认后再改 public。</li>
-<li>不把字幕烧进白板；上传 <code>captions.srt</code> 或使用 YouTube 自动字幕。</li>
+<li>字幕烧在底部条带；同时保留 <code>captions.srt</code>。</li>
 <li>每期成本为一次 LLM 调用和 Edge TTS，不调用付费视频模型。</li>
 </ul></article>
     </main>
