@@ -7,7 +7,7 @@
 1. **抓取**：只抓 arXiv `cs.AI` / `cs.LG` / `cs.CL` 过去 24 小时提交的论文；arXiv 周末安静时回退到最新一批 24 小时投稿，并在日志中说明。
 2. **编辑**：调用 `services/api/.env` 中配置的 DashScope 兼容 LLM，选出 5 条，写 650–720 词口播稿；所有 URL 必须来自抓取候选集。
 3. **配音**：Edge TTS `en-US-AndrewNeural` 男声；每个讲解节拍单独生成音频和 SRT，画面与声音逐拍对齐。
-4. **白板**：Chrome headless 渲染 1920×1080 白板页，包含标题、开头的 5 条目录、逐条出现的要点、新闻/论文配图和来源域名。
+4. **白板**：Chrome headless 渲染 1920×1080 白板页，包含标题、开头的 5 条目录、作者与机构、摘要、论文方法/实验配图和来源链接；结尾统一列 References。
 5. **合成**：FFmpeg 拼接分段，烧入底部字幕，输出 1080p MP4，并保留 `captions.srt`、`description.txt`、`sources.json`。
 6. **发布**：默认只写入 `~/Downloads/VideoAgentNews`；需要时再开启 YouTube 上传。
 
@@ -48,4 +48,5 @@ uv run --with google-api-python-client --with google-auth-oauthlib \
 - 画面不出现人物立绘，纯白板讲解。
 - 开启自动上传后默认 unlisted，确认后再改 public。
 - 字幕烧在底部条带；同时保留 `captions.srt`。
+- 每页不再显示固定 footer；结尾统一列 5 篇论文标题和链接。
 - 每期成本为一次 LLM 调用和 Edge TTS，不调用付费视频模型。

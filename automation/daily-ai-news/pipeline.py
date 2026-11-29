@@ -63,7 +63,16 @@ def parse_date(value: str | None) -> datetime | None:
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
-def add_item(items: list[dict], *, source: str, title: str, url: str, summary: str, published: datetime | None) -> None:
+def add_item(
+    items: list[dict],
+    *,
+    source: str,
+    title: str,
+    url: str,
+    summary: str,
+    published: datetime | None,
+    authors: list[str] | None = None,
+) -> None:
     title = strip_html(title)
     if not title or not url:
         return
@@ -73,6 +82,8 @@ def add_item(items: list[dict], *, source: str, title: str, url: str, summary: s
             "title": title[:200],
             "url": url,
             "summary": strip_html(summary)[:600],
+            "abstract": strip_html(summary)[:1200],
+            "authors": [name for name in (authors or []) if name][:8],
             "published": (published or datetime.now(UTC)).isoformat(),
         }
     )
@@ -90,6 +101,7 @@ def fetch_arxiv() -> list[dict]:
                 url=entry.get("link", ""),
                 summary=entry.get("summary", ""),
                 published=parse_date(entry.get("published")),
+                authors=[author.get("name", "") for author in entry.get("authors", [])],
             )
     except Exception as exc:
         print(f"[fetch] arXiv failed: {exc}")
@@ -372,6 +384,108 @@ html,body{{margin:0;width:640px;height:360px;overflow:hidden;background:linear-g
         return None
 
 
+def arxiv_html_url(url: str) -> str | None:
+    if "/abs/" not in url:
+        return None
+    identifier = url.split("/abs/", 1)[1].strip("/")
+    return f"https://arxiv.org/html/{identifier}"
+
+
+def render_paper_figure(inner_html: str, caption: str, directory: Path, stem: str) -> Path | None:
+    html_path = directory / f"{stem}-figure.html"
+    png_path = directory / f"{stem}-figure.png"
+    target = directory / f"{stem}-news.jpg"
+    html_path.write_text(f"""<!doctype html><meta charset="utf-8">
+<style>
+html,body{{margin:0;width:1200px;height:760px;background:#fff;font-family:"Helvetica Neue",sans-serif}}
+.wrap{{width:1200px;height:760px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 36px;box-sizing:border-box}}
+.pic{{max-width:1120px;max-height:620px;display:flex;align-items:center;justify-content:center}}
+.pic svg{{max-width:1120px;max-height:620px;width:auto;height:auto}}
+.pic img{{max-width:1120px;max-height:620px;object-fit:contain}}
+.cap{{margin-top:16px;font-size:20px;line-height:1.3;color:#3b3425;text-align:center;max-width:1100px}}
+</style>
+<div class="wrap"><div class="pic">{inner_html}</div><div class="cap">{html.escape(caption[:360])}</div></div>""", encoding="utf-8")
+    profile = directory / f".chrome-figure-{stem}"
+    try:
+        subprocess.run(
+            [str(CHROME), "--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars",
+             "--allow-file-access-from-files", f"--user-data-dir={profile}", "--window-size=1200,760",
+             "--virtual-time-budget=1800", f"--screenshot={png_path}", f"file://{html_path}"],
+            check=True, timeout=25, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+    except Exception:
+        subprocess.run(["pkill", "-f", str(profile)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        shutil.rmtree(profile, ignore_errors=True)
+        return None
+    shutil.rmtree(profile, ignore_errors=True)
+    try:
+        subprocess.run(
+            ["ffmpeg", "-y", "-loglevel", "error", "-i", str(png_path),
+             "-vf", "scale=640:360:force_original_aspect_ratio=increase,crop=640:360",
+             "-q:v", "3", str(target)],
+            check=True,
+        )
+        return target
+    except Exception:
+        return None
+
+
+def fetch_paper_visuals(story: dict, directory: Path, stem: str) -> tuple[Path | None, list[str], list[str]]:
+    html_url = arxiv_html_url(story["url"])
+    authors = list(story.get("authors") or [])
+    institutions: list[str] = []
+    if not html_url:
+        return fallback_story_card(story, directory, stem), authors, institutions
+    try:
+        response = httpx.get(html_url, timeout=30, follow_redirects=True, headers={"User-Agent": "Mozilla/5.0"})
+        response.raise_for_status()
+        soup = BeautifulSoup(response.text, "html.parser")
+        names = [node.get_text(" ", strip=True) for node in soup.select(".ltx_personname")]
+        if names:
+            authors = list(dict.fromkeys(name for name in names if name))
+        for node in soup.select(".ltx_role_affiliation"):
+            text = re.sub(r"^Affiliation:\s*", "", node.get_text(" ", strip=True))
+            text = text.split("{")[0].split("@")[0].strip(" ,;")
+            text = re.sub(r"\s+", " ", text)[:120]
+            if text and text not in institutions:
+                institutions.append(text)
+        figures = []
+        for figure in soup.find_all("figure"):
+            if figure.find("table"):
+                continue
+            caption_node = figure.find("figcaption")
+            caption = caption_node.get_text(" ", strip=True) if caption_node else ""
+            svg = figure.find("svg")
+            image = figure.find("img")
+            if not svg and not image:
+                continue
+            score = sum(
+                1
+                for keyword in ("architecture", "overview", "method", "pipeline", "framework", "experiment", "result", "performance", "comparison")
+                if keyword in caption.lower()
+            )
+            figures.append((score, figure, caption, svg, image))
+        if not figures:
+            return fallback_story_card(story, directory, stem), authors, institutions
+        figures.sort(key=lambda item: item[0], reverse=True)
+        _score, figure, caption, svg, image = figures[0]
+        if svg is not None:
+            inner = str(svg)
+        else:
+            src = urljoin(html_url, image.get("src", ""))
+            image_response = httpx.get(src, timeout=25, follow_redirects=True, headers={"User-Agent": "Mozilla/5.0"})
+            image_response.raise_for_status()
+            suffix = ".png" if "png" in src.lower() else ".jpg"
+            local_image = directory / f"{stem}-figure-source{suffix}"
+            local_image.write_bytes(image_response.content)
+            inner = f'<img src="file://{local_image}">'
+        rendered = render_paper_figure(inner, caption, directory, stem)
+        return (rendered or fallback_story_card(story, directory, stem)), authors, institutions
+    except Exception as exc:
+        print(f"[figure] {stem} failed: {exc}")
+        return fallback_story_card(story, directory, stem), authors, institutions
+
+
 def fetch_story_image(story: dict, directory: Path, stem: str) -> Path | None:
     url = story["url"]
     target = directory / f"{stem}-news.jpg"
@@ -463,7 +577,42 @@ def slide_html(section: dict, *, date_label: str, kind: str, index: int, total: 
     )
     image = section.get("image")
     image_html = f'<img class="news" src="file://{image}">' if image else ""
-    tag = "AI MORNING BRIEF" if kind != "outro" else "AI MORNING BRIEF"
+    tag = "AI MORNING BRIEF"
+
+    authors = [name for name in section.get("authors", []) if name]
+    if len(authors) > 4:
+        authors = authors[:4] + ["et al."]
+    institutions = [name for name in section.get("institutions", []) if name][:3]
+    abstract = re.sub(r"\s+", " ", section.get("abstract", "")).strip()
+    if len(abstract) > 520:
+        abstract = abstract[:520].rsplit(".", 1)[0] + "."
+    meta_html = (
+        f'<div class="meta"><span class="label">Authors</span>{html.escape(", ".join(authors) or "Not listed")}</div>'
+        f'<div class="meta"><span class="label">Institutions</span>{html.escape(" · ".join(institutions) or "Not listed in the arXiv HTML")}</div>'
+        f'<div class="abstract"><span class="label">Abstract</span>{html.escape(abstract)}</div>'
+    )
+    refs = section.get("references", [])
+    refs_html = "".join(
+        f'<li><div class="ref-title">{html.escape(str(ref.get("title", "")))}</div>'
+        f'<div class="ref-url">{html.escape(str(ref.get("url", "")))}</div></li>'
+        for ref in refs
+    )
+    if kind == "story":
+        content_html = (
+            f'<div class="number">{number}</div><h1>{heading}</h1>{meta_html}'
+        )
+    elif kind == "outro":
+        content_html = (
+            f'<h1>References</h1><div class="sub">All papers from today&rsquo;s brief.</div>'
+            f'<ol class="refs">{refs_html}</ol>'
+        )
+    else:
+        sub_html = (
+            f'<div class="sub">{html.escape(section.get("subtitle", ""))}</div>'
+            if section.get("subtitle")
+            else ""
+        )
+        content_html = f'<h1>{heading}</h1>{sub_html}<ol class="agenda">{agenda_html}</ol>'
     return f"""<!doctype html><meta charset="utf-8">
 <style>
 :root {{ --board:#f7f4e9; --ink:#1c1a16; --blue:#1f5eff; --red:#c8402b; }}
@@ -482,9 +631,9 @@ body {{
 .top .dot {{ width:14px; height:14px; border-radius:50%; background:var(--red); }}
 .date {{ position:absolute; right:72px; top:48px; font-size:24px; color:#6c665b; }}
 .rule {{ position:absolute; left:72px; right:72px; top:96px; height:3px; background:var(--ink); opacity:.22; }}
-.content {{ position:absolute; left:72px; top:140px; bottom:235px; width:1450px; display:flex; flex-direction:column; justify-content:center; }}
+.content {{ position:absolute; left:72px; top:140px; bottom:300px; width:1380px; display:flex; flex-direction:column; justify-content:center; }}
 .number {{ font-family:"Chalkboard","Bradley Hand",cursive; font-size:150px; line-height:.85; color:var(--blue); opacity:.9; margin-bottom:4px; }}
-h1 {{ margin:6px 0 28px; font-size:88px; line-height:1.0; max-width:1400px; }}
+h1 {{ margin:6px 0 28px; font-size:88px; line-height:1.0; max-width:1320px; }}
 ul {{ margin:0; padding-left:44px; }}
 li {{ font-size:48px; line-height:1.28; margin:0 0 26px; max-width:1400px; }}
 li.current {{ background:linear-gradient(transparent 68%, #ffe66d 68%); }}
@@ -494,27 +643,30 @@ li.current {{ background:linear-gradient(transparent 68%, #ffe66d 68%); }}
 li::marker {{ color:var(--red); }}
 .source {{ position:absolute; left:72px; bottom:210px; font-size:26px; color:#6c665b; max-width:1150px; }}
 .source b {{ color:var(--blue); }}
-.news {{ position:absolute; right:50px; top:140px; width:340px; height:210px; object-fit:cover; border:10px solid #fff; box-shadow:0 14px 30px rgba(0,0,0,.22); transform:rotate(2.2deg); background:#fff; }}
+.news {{ position:absolute; right:40px; top:130px; width:420px; height:260px; object-fit:cover; border:10px solid #fff; box-shadow:0 14px 30px rgba(0,0,0,.22); transform:rotate(2.2deg); background:#fff; }}
 .sticky {{ position:absolute; right:88px; top:190px; width:290px; padding:24px 22px; background:#fff3a8; transform:rotate(2.4deg); box-shadow:0 10px 24px rgba(0,0,0,.12); font-size:27px; line-height:1.35; color:#3b3425; }}
 .sticky b {{ color:var(--red); }}
 .badge {{ position:absolute; right:88px; top:170px; font-size:22px; letter-spacing:.12em; color:var(--blue); text-transform:uppercase; }}
 .intro h1 {{ font-size:120px; max-width:1280px; }}
 .intro .sub {{ font-size:38px; color:#5b554a; margin-top:22px; }}
-.footer {{ position:absolute; left:72px; bottom:170px; font-size:22px; color:#8a8375; letter-spacing:.08em; }}
+.meta {{ font-size:29px; line-height:1.25; color:#3b3425; max-width:1380px; margin:0 0 12px; }}
+.label {{ display:block; font-family:"Helvetica Neue",sans-serif; font-size:17px; letter-spacing:.16em; text-transform:uppercase; color:var(--blue); margin-bottom:4px; }}
+.abstract {{ font-size:30px; line-height:1.34; color:var(--ink); max-width:1380px; margin-top:12px; }}
+.abstract .label {{ margin-bottom:6px; }}
+.refs {{ list-style:none; padding:0; margin:16px 0 0; display:grid; gap:14px; max-width:1500px; }}
+.refs li {{ border-left:6px solid var(--blue); padding-left:18px; }}
+.ref-title {{ font-size:26px; line-height:1.2; }}
+.ref-url {{ font-size:18px; color:var(--blue); font-family:"Helvetica Neue",sans-serif; word-break:break-all; }}
 </style>
 <div class="top"><span class="dot"></span> {tag}</div>
 <div class="date">{html.escape(date_label)}</div>
 <div class="rule"></div>
 <div class="content {'intro' if kind == 'intro' else ''}">
-  {f'<div class="number">{number}</div>' if number else ''}
-  <h1>{heading}</h1>
-  {f'<div class="sub">{html.escape(section.get("subtitle", ""))}</div>' if section.get("subtitle") else ''}
-  {f'<ol class="agenda">{agenda_html}</ol>' if agenda else f'<ul>{bullets_html}</ul>'}
+  {content_html}
 </div>
-{f'<div class="source"><b>{source}</b> · {host}{short_url}</div>' if url else ''}
+{f'<div class="source"><b>{source}</b> · {host}{short_url}</div>' if url and kind == "story" else ''}
 {image_html}
 {f'<div class="sticky"><b>Why it matters</b><br>{html.escape(section.get("sticky", ""))}</div>' if section.get("sticky") else ''}
-<div class="footer">VideoAgent · Daily AI Brief · {f"Paper {index + 1} / {total}" if kind == "story" else "DAILY BRIEF"}</div>
 """
 
 
@@ -677,9 +829,18 @@ def main() -> None:
     (out / "sources.json").write_text(json.dumps(sources, indent=2, ensure_ascii=False), encoding="utf-8")
 
     print("[3/6] artwork")
+    by_url = {item["url"]: item for item in items}
     for index, story in enumerate(data["stories"]):
-        story["image"] = fetch_story_image(story, work, f"story-{index + 1}")
-        print(f"  story-{index + 1}: {'image' if story['image'] else 'no image'}")
+        image, authors, institutions = fetch_paper_visuals(story, work, f"story-{index + 1}")
+        candidate = by_url.get(story["url"], {})
+        story["image"] = image
+        story["authors"] = authors or candidate.get("authors", [])
+        story["institutions"] = institutions
+        story["abstract"] = candidate.get("abstract") or story.get("narration", "")
+        print(
+            f"  story-{index + 1}: figure={'yes' if image else 'no'} "
+            f"authors={len(story['authors'])} institutions={len(institutions)}"
+        )
 
     print("[4/6] narration")
     intro = {**data["intro"], "agenda": [story["heading"] for story in data["stories"]]}
@@ -699,7 +860,8 @@ def main() -> None:
                     },
                 )
             )
-    sections.append(("outro", data["outro"]))
+    outro = {**data["outro"], "references": sources}
+    sections.append(("outro", outro))
     if args.skip_video:
         print("skip-video set; stopping after script")
         return

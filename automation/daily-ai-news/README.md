@@ -1,7 +1,7 @@
 # Daily AI Morning Brief
 
 Automated 6:00 a.m. episode: fetch AI news, edit a 5-minute script, narrate with
-Edge TTS male voice, render a beat-synced whiteboard with a story agenda, news images and
+Edge TTS male voice, render a paper agenda, authors, abstracts, method/experiment figures and
 burned-in captions, and write the MP4 to `~/Downloads/VideoAgentNews`. YouTube upload is off by default.
 
 ## Output

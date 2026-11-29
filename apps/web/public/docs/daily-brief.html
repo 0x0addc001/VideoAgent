@@ -40,7 +40,7 @@
 <li><strong>Fetch</strong>: only arXiv <code>cs.AI</code> / <code>cs.LG</code> / <code>cs.CL</code> papers submitted in the last 24 hours. If arXiv is quiet (weekend), fall back to the newest 24-hour submission batch and say so in the log.</li>
 <li><strong>Edit</strong>: call the DashScope-compatible LLM configured in <code>services/api/.env</code>; select five stories and write a 650–720 word script. Every URL must come from the fetched candidate set.</li>
 <li><strong>Narrate</strong>: Edge TTS <code>en-US-AndrewNeural</code> male voice; one audio/SRT per beat so the whiteboard and narration stay in lockstep.</li>
-<li><strong>Whiteboard</strong>: render 1920×1080 slides with Chrome headless: heading, a five-story agenda on the opener, bullets revealed per beat, a news/paper image and source domain.</li>
+<li><strong>Whiteboard</strong>: render 1920×1080 slides with Chrome headless: a five-paper agenda, authors and institutions, the abstract, a method/experiment figure from the paper and its source link; the closing slide lists references.</li>
 <li><strong>Compose</strong>: concatenate the sections with FFmpeg, burn the bottom captions, and emit a 1080p MP4 plus <code>captions.srt</code>, <code>description.txt</code> and <code>sources.json</code>.</li>
 <li><strong>Publish</strong>: local-only by default under <code>~/Downloads/VideoAgentNews</code>; YouTube upload is opt-in.</li>
 </ol>
@@ -64,6 +64,7 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.videoagent.daily-ai-
 <li>There is no host portrait in the video; it is a pure whiteboard briefing.</li>
 <li>When uploads are enabled they default to unlisted; switch to public after review.</li>
 <li>Captions are burned into a bottom band; <code>captions.srt</code> is also kept.</li>
+<li>No fixed footer on each slide; the closing slide lists all five paper titles and links.</li>
 <li>Each episode costs one LLM call plus Edge TTS; no paid video model is used.</li>
 </ul></article>
     </main>

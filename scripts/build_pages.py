@@ -348,6 +348,7 @@ def build_static_client() -> None:
             "NEXT_PUBLIC_API_BASE_URL": "https://mock.videoagent.com/api",
             "NEXT_PUBLIC_DEMO_BASE": "/VideoAgent",
         }
+        shutil.rmtree(web / "out", ignore_errors=True)
         subprocess.run(
             ["pnpm", "exec", "next", "build"],
             cwd=web,
