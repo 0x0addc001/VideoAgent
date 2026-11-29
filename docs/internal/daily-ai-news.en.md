@@ -1,0 +1,51 @@
+# Daily AI Morning Brief
+
+Every day at 06:00, fetch AI news and produce a five-minute English whiteboard briefing hosted by a fixed illustrated portrait. Every story keeps its real source link.
+
+## Pipeline
+
+1. **Fetch**: newest arXiv `cs.AI` / `cs.LG` / `cs.CL` papers, plus OpenAI News, Anthropic News, Google DeepMind, Hugging Face and TechCrunch AI RSS/pages.
+2. **Edit**: call the DashScope-compatible LLM configured in `services/api/.env`; select five stories and write a 650–720 word script. Every URL must come from the fetched candidate set.
+3. **Narrate**: Edge TTS `en-US-AriaNeural`, one audio file and SRT per section; retime the whole episode toward 300 seconds.
+4. **Whiteboard**: render 1920×1080 slides with Chrome headless: heading, bullets, source domain and the host portrait at bottom right.
+5. **Compose**: concatenate the sections with FFmpeg, emit a 1080p MP4 plus `captions.srt`, `description.txt` and `sources.json`.
+6. **Publish**: when YouTube OAuth is configured, upload as unlisted; otherwise keep the episode local.
+
+## Run
+
+```bash
+cd ~/Documents/GitHub/0x0addc001/VideoAgent
+uv run --with httpx --with feedparser --with beautifulsoup4 --with edge-tts \
+  python automation/daily-ai-news/pipeline.py --date "$(date +%F)"
+```
+
+Output: `~/Documents/VideoAgentNews/YYYY-MM-DD/`.
+
+## Schedule
+
+The launchd job `com.videoagent.daily-ai-news` runs `run-daily.sh` at 06:00 daily. A sleeping Mac runs it on the next wake; a powered-off Mac does not backfill.
+
+```bash
+cp automation/daily-ai-news/com.videoagent.daily-ai-news.plist ~/Library/LaunchAgents/
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.videoagent.daily-ai-news.plist
+```
+
+Log: `~/Library/Logs/videoagent-daily-ai-news.log`.
+
+## YouTube
+
+One-time OAuth:
+
+```bash
+uv run --with google-api-python-client --with google-auth-oauthlib \
+  python scripts/upload-youtube.py --auth-only
+```
+
+Create a Desktop-app OAuth client in Google Cloud, enable YouTube Data API v3, place the JSON at `~/.config/videoagent/youtube-client.json`, then approve the URL. The token lives at `~/.config/videoagent/youtube-token.json` and never enters the repository.
+
+## Limits
+
+- The host is a static portrait with light motion; there is no lip-sync.
+- Uploads default to unlisted; switch to public after review.
+- Captions are not burned into the whiteboard; upload `captions.srt` or use YouTube auto-captions.
+- Each episode costs one LLM call plus Edge TTS; no paid video model is used.

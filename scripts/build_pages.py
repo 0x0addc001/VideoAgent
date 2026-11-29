@@ -20,6 +20,11 @@ DOCUMENTS = {
         "en": "product/product-requirements.en.md",
         "zh-CN": "product/product-requirements.md",
     },
+    "daily-brief": {
+        "title": "Brief",
+        "en": "internal/daily-ai-news.en.md",
+        "zh-CN": "internal/daily-ai-news.md",
+    },
     "operations": {
         "title": "Ops",
         "en": "product/operations.en.md",
