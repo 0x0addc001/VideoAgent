@@ -17,7 +17,8 @@ Documentation includes matching editions in both languages.
 [AINews](https://github.com/0x0addc001/AINews) is a daily five-minute arXiv
 paper brief: it picks the most important AI papers from the last 24 hours and
 renders a captioned whiteboard episode with the authors, abstract, keywords and
-paper figures. If you want the research side of the same stack, start there.
+paper figures. AINews is standalone and does not call the VideoAgent API; it
+shares the local FFmpeg/TTS rendering approach and reads the LLM credentials.
 
 ## Demo
 
