@@ -32,8 +32,8 @@ PORTRAIT = Path(
     "/Users/jerryli/Documents/GitHub/0x0addc001/0x0addc001.github.io/assets/portrait-dark-opaque-inset.png"
 )
 CHROME = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
-VOICE = "en-US-AriaNeural"
-OUTPUT_ROOT = Path.home() / "Documents" / "VideoAgentNews"
+VOICE = "en-US-AndrewNeural"
+OUTPUT_ROOT = Path.home() / "Downloads" / "VideoAgentNews"
 ARXIV_URL = (
     "http://export.arxiv.org/api/query?"
     "search_query=cat:cs.AI+OR+cat:cs.LG+OR+cat:cs.CL"
@@ -192,8 +192,8 @@ def call_llm(items: list[dict], date_label: str, count: int) -> dict:
 Date: {date_label}
 Pick exactly {count} genuinely important stories from the candidates below. Prefer model releases, major research results, safety/policy shifts, and infrastructure changes over minor demos.
 
-Write a 5-minute English whiteboard briefing. Total spoken narration must be 650-720 words (about 5 minutes at 145 wpm).
-Each story gets 90-105 words. Keep it conversational, specific, and free of hype.
+Write a 5-minute English whiteboard briefing. Total spoken narration must be 700-760 words (about 5 minutes at 150 wpm).
+Each story has exactly 3 beats. Each beat narration is 42-50 words; each bullet is at most 10 words. Keep it conversational, specific, and energetic: sound like a sharp friend explaining the news, not a press release. Use short sentences, one rhetorical question per episode, and a clear "why it matters" beat. Avoid clichés like "let's dive in".
 The intro must only greet the viewer and preview the themes; never list the stories.
 Never mention weekdays, time zones, or a publishing time. Use only the date label above.
 Every story must use one of the exact candidate URLs below. Never invent a URL.
@@ -203,7 +203,12 @@ Return ONLY JSON with this shape:
   "episode_title": "AI Morning Brief - {date_label}",
   "intro": {{"heading": "AI MORNING BRIEF", "narration": "...", "bullets": ["...", "..."]}},
   "stories": [
-    {{"heading": "short whiteboard title", "narration": "...", "bullets": ["...", "...", "..."], "source": "source name", "url": "exact candidate url"}}
+    {{"heading": "short whiteboard title", "source": "source name", "url": "exact candidate url",
+      "beats": [
+        {{"narration": "30-40 words, one spoken beat", "bullet": "max 10 words on the whiteboard"}},
+        {{"narration": "30-40 words", "bullet": "max 10 words"}},
+        {{"narration": "30-40 words", "bullet": "max 10 words"}}
+      ]}}
   ],
   "outro": {{"heading": "That's the brief.", "narration": "...", "bullets": ["Links in the description", "..."]}}
 }}
@@ -254,8 +259,35 @@ Candidates:
                     "url": item["url"],
                 }
             )
+    for story in stories:
+        story["beats"] = normalize_beats(story)
     data["stories"] = stories
     return data
+
+
+def normalize_beats(story: dict) -> list[dict]:
+    existing = story.get("beats") or []
+    beats = []
+    for beat in existing:
+        narration = (beat.get("narration") or "").strip()
+        bullet = (beat.get("bullet") or "").strip()
+        if narration and bullet:
+            beats.append({"narration": narration, "bullet": bullet})
+    if len(beats) >= 3:
+        return beats[:3]
+    text = story.get("narration") or " ".join(
+        f"{beat['narration']} {beat['bullet']}" for beat in beats
+    )
+    sentences = [item.strip() for item in re.split(r"(?<=[.!?])\s+", text) if item.strip()]
+    while len(sentences) < 3:
+        sentences.append(sentences[-1] if sentences else story.get("heading", "More details in the source link."))
+    chunk_size = max(1, len(sentences) // 3)
+    chunks = [" ".join(sentences[i * chunk_size : (i + 1) * chunk_size]) for i in range(3)]
+    chunks[-1] = " ".join(sentences[2 * chunk_size :])
+    bullets = story.get("bullets") or [story.get("heading", ""), story.get("source", ""), "Why it matters"]
+    while len(bullets) < 3:
+        bullets.append("Why it matters")
+    return [{"narration": chunk or story.get("heading", ""), "bullet": str(bullets[i])[:100]} for i, chunk in enumerate(chunks[:3])]
 
 
 async def render_audio(text: str, directory: Path, stem: str, rate: str = "+0%") -> tuple[Path, Path]:
@@ -263,20 +295,28 @@ async def render_audio(text: str, directory: Path, stem: str, rate: str = "+0%")
 
     audio = directory / f"{stem}.mp3"
     subtitle = directory / f"{stem}.srt"
-    for attempt in range(3):
+    text = text.replace("*", "").replace("_", "").replace("—", ", ")
+    for attempt in range(5):
         try:
             communicate = edge_tts.Communicate(text, VOICE, rate=rate)
             submaker = edge_tts.SubMaker()
             with audio.open("wb") as handle:
-                async for chunk in communicate.stream():
-                    if chunk["type"] == "audio":
-                        handle.write(chunk["data"])
-                    elif chunk["type"] in {"WordBoundary", "SentenceBoundary"}:
-                        submaker.feed(chunk)
-            subtitle.write_text(submaker.get_srt(), encoding="utf-8")
+                async with asyncio.timeout(45):
+                    async for chunk in communicate.stream():
+                        if chunk["type"] == "audio":
+                            handle.write(chunk["data"])
+                        elif chunk["type"] in {"WordBoundary", "SentenceBoundary"}:
+                            submaker.feed(chunk)
+            if not subtitle.exists():
+                subtitle.write_text(submaker.get_srt(), encoding="utf-8")
+            actual = duration(audio)
+            expected = max(2.0, len(text.split()) / 3.2)
+            if actual < expected * 0.55:
+                raise RuntimeError(f"truncated audio ({actual:.1f}s for {len(text.split())} words)")
             return audio, subtitle
         except Exception as exc:
             print(f"[tts] {stem} attempt {attempt + 1} failed: {exc}")
+            audio.unlink(missing_ok=True)
             await asyncio.sleep(2)
     raise RuntimeError(f"TTS failed for {stem}")
 
@@ -331,6 +371,111 @@ def merge_srt(parts: list[tuple[Path, float]], target: Path) -> None:
     target.write_text("\n".join(lines), encoding="utf-8")
 
 
+def screenshot_page(url: str, directory: Path, stem: str) -> Path | None:
+    png = directory / f"{stem}-page.png"
+    profile = directory / f".chrome-shot-{stem}"
+    command = [
+        str(CHROME), "--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars",
+        f"--user-data-dir={profile}", "--window-size=1280,800", "--virtual-time-budget=2500",
+        f"--screenshot={png}", url,
+    ]
+    try:
+        subprocess.run(command, check=True, timeout=25, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        shutil.rmtree(profile, ignore_errors=True)
+        return png if png.exists() else None
+    except Exception:
+        subprocess.run(["pkill", "-f", str(profile)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        shutil.rmtree(profile, ignore_errors=True)
+        return None
+
+
+def fallback_story_card(story: dict, directory: Path, stem: str) -> Path | None:
+    colors = {
+        "arXiv": ("#b31b1b", "#f3e8e8"),
+        "TechCrunch AI": ("#0a7b3e", "#e8f4ec"),
+        "OpenAI": ("#111111", "#ececec"),
+        "Anthropic": ("#b06a3b", "#f4ece5"),
+        "Google DeepMind": ("#1a73e8", "#e8f0fe"),
+        "Hugging Face": ("#d4a017", "#fff8e0"),
+    }
+    fg, bg = colors.get(story.get("source", ""), ("#1f5eff", "#eef3ff"))
+    html_path = directory / f"{stem}-card.html"
+    png_path = directory / f"{stem}-card.png"
+    html_path.write_text(f"""<!doctype html><meta charset="utf-8">
+<style>
+html,body{{margin:0;width:640px;height:360px;overflow:hidden;background:linear-gradient(135deg,{bg},#ffffff);font-family:"Avenir Next","Helvetica Neue",sans-serif;color:#1c1a16}}
+.box{{padding:34px 36px;height:100%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;border-left:14px solid {fg}}}
+.source{{font-size:22px;letter-spacing:.12em;text-transform:uppercase;color:{fg};font-weight:700}}
+.headline{{font-size:30px;line-height:1.15;font-weight:700;max-width:520px}}
+.tag{{font-size:15px;letter-spacing:.16em;color:#6c665b}}
+</style>
+<div class="box"><div class="source">{html.escape(story.get('source',''))}</div><div class="headline">{html.escape(story.get('heading',''))}</div><div class="tag">SOURCE CARD · VIDEOAGENT</div></div>""", encoding="utf-8")
+    try:
+        profile = directory / f".chrome-card-{stem}"
+        subprocess.run(
+            [str(CHROME), "--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars",
+             f"--user-data-dir={profile}", "--window-size=640,360", "--virtual-time-budget=1500",
+             f"--screenshot={png_path}", f"file://{html_path}"],
+            check=True, timeout=20, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        shutil.rmtree(profile, ignore_errors=True)
+        return png_path if png_path.exists() else None
+    except Exception:
+        shutil.rmtree(profile, ignore_errors=True)
+        return None
+
+
+def fetch_story_image(story: dict, directory: Path, stem: str) -> Path | None:
+    url = story["url"]
+    target = directory / f"{stem}-news.jpg"
+    source = directory / f"{stem}-news-source"
+    try:
+        response = httpx.get(url, timeout=20, follow_redirects=True, headers={"User-Agent": "Mozilla/5.0"})
+        response.raise_for_status()
+        soup = BeautifulSoup(response.text, "html.parser")
+        candidate = None
+        for selector in (
+            'meta[property="og:image"]',
+            'meta[name="twitter:image"]',
+            'meta[property="twitter:image"]',
+        ):
+            tag = soup.select_one(selector)
+            if tag and tag.get("content"):
+                candidate = urljoin(url, tag["content"])
+                break
+        if candidate:
+            image = httpx.get(candidate, timeout=25, follow_redirects=True, headers={"User-Agent": "Mozilla/5.0"})
+            image.raise_for_status()
+            source.write_bytes(image.content)
+        else:
+            shot = screenshot_page(url, directory, stem)
+            if shot is None:
+                return fallback_story_card(story, directory, stem)
+            source = shot
+        subprocess.run(
+            ["ffmpeg", "-y", "-loglevel", "error", "-i", str(source),
+             "-vf", "scale=640:360:force_original_aspect_ratio=increase,crop=640:360",
+             "-q:v", "3", str(target)],
+            check=True,
+        )
+        return target if target.exists() else None
+    except Exception as exc:
+        print(f"[image] {stem} failed: {exc}")
+        shot = screenshot_page(url, directory, stem)
+        if shot is None:
+            return fallback_story_card(story, directory, stem)
+        try:
+            subprocess.run(
+                ["ffmpeg", "-y", "-loglevel", "error", "-i", str(shot),
+                 "-vf", "scale=640:360:force_original_aspect_ratio=increase,crop=640:360",
+                 "-q:v", "3", str(target)],
+                check=True,
+            )
+            return target
+        except Exception:
+            return None
+
+
 def slide_html(section: dict, *, date_label: str, kind: str, index: int, total: int) -> str:
     heading = html.escape(section.get("heading", ""))
     bullets = [html.escape(str(item)) for item in section.get("bullets", []) if item]
@@ -344,6 +489,14 @@ def slide_html(section: dict, *, date_label: str, kind: str, index: int, total: 
     host = html.escape(urlparse(url).netloc.replace("www.", "")) if url else ""
     short_url = html.escape((urlparse(url).path[:60] + "…") if url and len(url) > 60 else urlparse(url).path)
     number = f"{index + 1}" if kind == "story" else ""
+    current = html.escape(section.get("current", ""))
+    bullets_html = bullets_html.replace(
+        f"<li>{current}</li>",
+        f'<li class="current">{current}</li>',
+        1,
+    )
+    image = section.get("image")
+    image_html = f'<img class="news" src="file://{image}">' if image else ""
     tag = "AI MORNING BRIEF" if kind != "outro" else "AI MORNING BRIEF"
     return f"""<!doctype html><meta charset="utf-8">
 <style>
@@ -364,14 +517,15 @@ body {{
 .date {{ position:absolute; right:72px; top:48px; font-size:24px; color:#6c665b; }}
 .rule {{ position:absolute; left:72px; right:72px; top:96px; height:3px; background:var(--ink); opacity:.22; }}
 .content {{ position:absolute; left:86px; top:170px; width:1260px; }}
-.number {{ font-family:"Chalkboard","Bradley Hand",cursive; font-size:150px; line-height:.9; color:var(--blue); opacity:.9; }}
-h1 {{ margin:8px 0 28px; font-size:76px; line-height:1.02; max-width:1180px; }}
+.number {{ font-family:"Chalkboard","Bradley Hand",cursive; font-size:130px; line-height:.9; color:var(--blue); opacity:.9; }}
+h1 {{ margin:8px 0 22px; font-size:68px; line-height:1.02; max-width:1080px; }}
 ul {{ margin:0; padding-left:44px; }}
-li {{ font-size:31px; line-height:1.42; margin:0 0 14px; max-width:1080px; }}
+li {{ font-size:30px; line-height:1.38; margin:0 0 12px; max-width:1040px; }}
+li.current {{ background:linear-gradient(transparent 68%, #ffe66d 68%); }}
 li::marker {{ color:var(--red); }}
 .source {{ position:absolute; left:88px; bottom:82px; font-size:24px; color:#6c665b; max-width:1150px; }}
 .source b {{ color:var(--blue); }}
-.host {{ position:absolute; right:30px; bottom:-20px; height:640px; opacity:.95; mix-blend-mode:multiply; filter:drop-shadow(0 18px 28px rgba(0,0,0,.12)); }}
+.news {{ position:absolute; right:80px; top:150px; width:400px; height:250px; object-fit:cover; border:10px solid #fff; box-shadow:0 14px 30px rgba(0,0,0,.22); transform:rotate(2.2deg); background:#fff; }}
 .sticky {{ position:absolute; right:88px; top:190px; width:290px; padding:24px 22px; background:#fff3a8; transform:rotate(2.4deg); box-shadow:0 10px 24px rgba(0,0,0,.12); font-size:27px; line-height:1.35; color:#3b3425; }}
 .sticky b {{ color:var(--red); }}
 .badge {{ position:absolute; right:88px; top:170px; font-size:22px; letter-spacing:.12em; color:var(--blue); text-transform:uppercase; }}
@@ -389,7 +543,7 @@ li::marker {{ color:var(--red); }}
   <ul>{bullets_html}</ul>
 </div>
 {f'<div class="source"><b>{source}</b> · {host}{short_url}</div>' if url else ''}
-<img class="host" src="file://{PORTRAIT}">
+{image_html}
 {f'<div class="sticky"><b>Why it matters</b><br>{html.escape(section.get("sticky", ""))}</div>' if section.get("sticky") else ''}
 <div class="footer">VideoAgent · Daily AI Brief · {f"Story {index + 1} / {total}" if kind == "story" else "DAILY BRIEF"}</div>
 """
@@ -424,9 +578,16 @@ def build_segment(slide: Path, audio: Path, target: Path) -> None:
         [
             "ffmpeg", "-y", "-loglevel", "error",
             "-loop", "1", "-i", str(slide),
+            "-loop", "1", "-i", str(PORTRAIT),
             "-i", str(audio),
+            "-filter_complex",
+            "[1:v]scale=-1:600,format=rgba[host];"
+            "[0:v][host]overlay="
+            "x='1440+12*sin(2*PI*t/4.5)':"
+            "y='420+22*sin(2*PI*t/4.5)'"
+            ",format=yuv420p,fade=t=in:st=0:d=0.25[v]",
+            "-map", "[v]", "-map", "2:a",
             "-t", f"{seconds:.3f}",
-            "-vf", "scale=1920:1080,format=yuv420p,fade=t=in:st=0:d=0.25",
             "-r", "30",
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
             "-c:a", "aac", "-b:a", "128k",
@@ -498,7 +659,7 @@ def burn_subtitles(video: Path, ass: Path, target: Path) -> None:
 
 
 def upload_youtube(video: Path, title: str, description: str, privacy: str) -> str | None:
-    if not os.environ.get("DAILY_NEWS_UPLOAD", "1") == "1":
+    if not os.environ.get("DAILY_NEWS_UPLOAD", "0") == "1":
         return None
     client = Path(os.environ.get("YOUTUBE_CLIENT_SECRETS", "~/.config/videoagent/youtube-client.json")).expanduser()
     token = Path(os.environ.get("YOUTUBE_TOKEN", "~/.config/videoagent/youtube-token.json")).expanduser()
@@ -530,7 +691,7 @@ def main() -> None:
     parser.add_argument("--privacy", default="unlisted", choices=["private", "unlisted", "public"])
     parser.add_argument("--target-seconds", type=int, default=300)
     args = parser.parse_args()
-    os.environ.setdefault("DAILY_NEWS_UPLOAD", "0" if args.no_upload else "1")
+    os.environ.setdefault("DAILY_NEWS_UPLOAD", "0")
 
     out = (args.out or (OUTPUT_ROOT / args.date)).expanduser()
     work = out / "work"
@@ -553,12 +714,30 @@ def main() -> None:
     ]
     (out / "sources.json").write_text(json.dumps(sources, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    print("[3/6] narration")
-    sections: list[tuple[str, dict]] = [
-        ("intro", data["intro"]),
-        *[(f"story-{index + 1}", story) for index, story in enumerate(data["stories"])],
-        ("outro", data["outro"]),
-    ]
+    print("[3/6] artwork")
+    for index, story in enumerate(data["stories"]):
+        story["image"] = fetch_story_image(story, work, f"story-{index + 1}")
+        print(f"  story-{index + 1}: {'image' if story['image'] else 'no image'}")
+
+    print("[4/6] narration")
+    sections: list[tuple[str, dict]] = [("intro", data["intro"])]
+    for story_index, story in enumerate(data["stories"]):
+        visible: list[str] = []
+        for beat_index, beat in enumerate(story["beats"]):
+            visible.append(beat["bullet"])
+            sections.append(
+                (
+                    f"story-{story_index + 1}-{beat_index + 1}",
+                    {
+                        **story,
+                        "narration": beat["narration"],
+                        "bullets": visible.copy(),
+                        "current": beat["bullet"],
+                        "story_index": story_index,
+                    },
+                )
+            )
+    sections.append(("outro", data["outro"]))
     if args.skip_video:
         print("skip-video set; stopping after script")
         return
@@ -573,10 +752,10 @@ def main() -> None:
     total_seconds = sum(duration(audio) for _, _, audio, _ in audio_paths)
     print(f"[tts] total {total_seconds:.1f}s")
 
-    if args.target_seconds > 0 and (total_seconds > args.target_seconds * 1.06 or total_seconds < args.target_seconds * 0.86):
-        rate_percent = max(-15, min(20, round((total_seconds / args.target_seconds - 1) * 100)))
+    if args.target_seconds > 0 and total_seconds > args.target_seconds * 1.06:
+        rate_percent = max(0, min(30, round((total_seconds / args.target_seconds - 1) * 100)))
         rate = f"{rate_percent:+d}%"
-        print(f"[tts] retiming to {rate} for a {args.target_seconds}s target")
+        print(f"[tts] speeding up to {rate} for a {args.target_seconds}s target")
         audio_paths = []
         for stem, section in sections:
             text = section.get("narration", "").strip()
@@ -589,9 +768,10 @@ def main() -> None:
 
     print("[4/6] whiteboard slides")
     slides: list[tuple[str, dict, Path, Path, Path]] = []
-    for index, (stem, section, audio, subtitle) in enumerate(audio_paths):
+    for _index, (stem, section, audio, subtitle) in enumerate(audio_paths):
         kind = "intro" if stem == "intro" else "outro" if stem == "outro" else "story"
-        slide = render_slide(section, date_label=date_label, kind=kind, index=index - 1, total=args.stories, directory=work, stem=stem)
+        story_index = section.get("story_index", 0)
+        slide = render_slide(section, date_label=date_label, kind=kind, index=story_index, total=args.stories, directory=work, stem=stem)
         slides.append((stem, section, audio, subtitle, slide))
 
     print("[5/6] segments")

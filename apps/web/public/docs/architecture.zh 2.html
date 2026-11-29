@@ -1,0 +1,1251 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="VideoAgent Arch" />
+    <title>Arch · VideoAgent</title>
+    <link rel="icon" href="../brand-mark.svg?v=13" type="image/svg+xml" />
+    <link rel="stylesheet" href="../docs.css?v=34" />
+  </head>
+  <body data-document="architecture.zh.html">
+    <main class="document-shell" id="document-shell">
+      <aside class="document-toc" id="document-toc">
+        <button
+          class="toc-toggle"
+          id="toc-toggle"
+          type="button"
+          aria-controls="toc-panel"
+          aria-expanded="true"
+          aria-label="目录"
+        >
+          <span class="toc-toggle-icon" aria-hidden="true">☰</span>
+          <span class="toc-toggle-label">目录</span>
+          <span class="toc-toggle-chevron" aria-hidden="true">‹</span>
+        </button>
+        <nav class="toc-panel" id="toc-panel" aria-label="目录">
+          <p class="toc-kicker">目录</p>
+          <a class="toc-link toc-level-1" href="#videoagent-架构设计文档">VideoAgent 架构设计文档</a>
+<a class="toc-link toc-level-2" href="#1-文档目的">1. 文档目的</a>
+<a class="toc-link toc-level-2" href="#2-产品概述">2. 产品概述</a>
+<a class="toc-link toc-level-2" href="#3-产品目标与范围">3. 产品目标与范围</a>
+<a class="toc-link toc-level-3" href="#3-1-mvp-目标">3.1 MVP 目标</a>
+<a class="toc-link toc-level-2" href="#4-用户与核心场景">4. 用户与核心场景</a>
+<a class="toc-link toc-level-3" href="#4-1-目标用户">4.1 目标用户</a>
+<a class="toc-link toc-level-3" href="#4-2-核心用户流程">4.2 核心用户流程</a>
+<a class="toc-link toc-level-2" href="#5-总体架构">5. 总体架构</a>
+<a class="toc-link toc-level-3" href="#5-1-实现架构">5.1 实现架构</a>
+<a class="toc-link toc-level-2" href="#6-技术栈">6. 技术栈</a>
+<a class="toc-link toc-level-2" href="#7-项目结构">7. 项目结构</a>
+<a class="toc-link toc-level-2" href="#8-模块划分">8. 模块划分</a>
+<a class="toc-link toc-level-2" href="#9-agent-设计">9. Agent 设计</a>
+<a class="toc-link toc-level-3" href="#9-1-基本策略-agent-使用一个主-agent-和一个确定性节点-不采用无限制-react-循环-也不将相互耦合的创作职责拆成多个自由对话-agent">9.1 基本策略 Agent 使用一个主 Agent 和一个确定性节点，不采用无限制 ReAct 循环，也不将相互耦合的创作职责拆成多个自由对话 Agent。</a>
+<a class="toc-link toc-level-3" href="#9-2-context-与-memory">9.2 Context 与 Memory</a>
+<a class="toc-link toc-level-3" href="#9-3-skill-调用">9.3 Skill 调用</a>
+<a class="toc-link toc-level-3" href="#9-4-mcp-调用边界">9.4 MCP 调用边界</a>
+<a class="toc-link toc-level-3" href="#9-5-agent-行为可观测性">9.5 Agent 行为可观测性</a>
+<a class="toc-link toc-level-2" href="#10-langgraph-与-celery">10. LangGraph 与 Celery</a>
+<a class="toc-link toc-level-2" href="#11-provider-集成">11. Provider 集成</a>
+<a class="toc-link toc-level-3" href="#11-1-pippit-cli">11.1 Pippit CLI</a>
+<a class="toc-link toc-level-3" href="#11-2-provider-接口">11.2 Provider 接口</a>
+<a class="toc-link toc-level-3" href="#11-3-pippit-能力">11.3 Pippit 能力</a>
+<a class="toc-link toc-level-3" href="#11-4-kling-国内版-cli">11.4 Kling 国内版 CLI</a>
+<a class="toc-link toc-level-3" href="#11-5-凭据与进程安全">11.5 凭据与进程安全</a>
+<a class="toc-link toc-level-2" href="#12-数据模型">12. 数据模型</a>
+<a class="toc-link toc-level-2" href="#13-核心状态定义">13. 核心状态定义</a>
+<a class="toc-link toc-level-3" href="#13-1-项目状态">13.1 项目状态</a>
+<a class="toc-link toc-level-3" href="#13-2-镜头状态">13.2 镜头状态</a>
+<a class="toc-link toc-level-3" href="#13-3-生成任务状态">13.3 生成任务状态</a>
+<a class="toc-link toc-level-2" href="#14-api-设计">14. API 设计</a>
+<a class="toc-link toc-level-3" href="#14-1-通用规范">14.1 通用规范</a>
+<a class="toc-link toc-level-3" href="#14-2-主要接口">14.2 主要接口</a>
+<a class="toc-link toc-level-2" href="#15-前端设计">15. 前端设计</a>
+<a class="toc-link toc-level-3" href="#15-1-信息架构">15.1 信息架构</a>
+<a class="toc-link toc-level-3" href="#15-2-项目工作区">15.2 项目工作区</a>
+<a class="toc-link toc-level-3" href="#15-3-前端状态">15.3 前端状态</a>
+<a class="toc-link toc-level-2" href="#16-国际化策略">16. 国际化策略</a>
+<a class="toc-link toc-level-2" href="#17-安全与隐私">17. 安全与隐私</a>
+<a class="toc-link toc-level-2" href="#18-可靠性设计">18. 可靠性设计</a>
+<a class="toc-link toc-level-2" href="#19-可观测性">19. 可观测性</a>
+<a class="toc-link toc-level-2" href="#20-测试策略">20. 测试策略</a>
+<a class="toc-link toc-level-2" href="#21-配置项">21. 配置项</a>
+<a class="toc-link toc-level-2" href="#22-部署设计">22. 部署设计</a>
+<a class="toc-link toc-level-2" href="#23-验收标准">23. 验收标准</a>
+<a class="toc-link toc-level-2" href="#24-主要风险">24. 主要风险</a>
+        </nav>
+      </aside>
+      <article class="document"><h1 id="videoagent-架构设计文档">VideoAgent 架构设计文档</h1>
+<div class="table-wrap"><table><thead><tr>
+<th>属性</th>
+<th>内容</th>
+</tr></thead><tbody>
+<tr>
+<td>文档版本</td>
+<td>v2.1</td>
+</tr>
+<tr>
+<td>更新日期</td>
+<td>2026-11-06</td>
+</tr>
+<tr>
+<td>后端框架</td>
+<td>Python + FastAPI</td>
+</tr>
+<tr>
+<td>前端框架</td>
+<td>Next.js + TypeScript</td>
+</tr>
+<tr>
+<td>模型</td>
+<td>Pippit/Seedance 2.5 Draft、Pippit/Seedance 2.5、Pippit/Seedance 2.0 Fast VIP、Pippit/Seedance 2.0 VIP、Pippit/Seedance 2.0 Mini 体验版、Pippit/Seedance 2.0 Mini、Pippit/Wan 3.0、Pippit/HappyHorse 1.1、Kling/Kling Video 2.5、Kling/Kling Video 2.6、Kling/Kling Video O1、Kling/Kling Video 3.0、Kling/Kling Video 3.0 Omni、Kling/Kling Video 3.0 Turbo、Kling/Kling Video 4.0、Kling/Kling Video 4.0 Flash、Kling/Kling 2.6 Motion Control、Kling/Kling 3.0 Motion Control、Kling/Kling Image 3.0 Omni、Kling/Kling Image O1、Kling/Kling Image 3.0、Kling/Kling Image 2.1、Wanx/Wan 2.6、Wanx/Wan 3.0 Prime</td>
+</tr>
+</tbody></table></div>
+<p>VideoAgent 通过统一 Provider 边界集成 Pippit CLI 与 Kling 国内版 CLI。Pippit 提供视频提交、任务查询和积分能力，Kling CLI 通过国内站 MCP 提供文本生成视频、任务查询、动作控制和多模态参考能力。Wanx 通过阿里云百炼（DashScope）HTTP 接口提供异步视频生成。</p>
+<h2 id="1-文档目的">1. 文档目的</h2>
+<p>本文档描述 VideoAgent 的产品目标、系统架构、核心模块、Agent 编排、数据模型、接口规范、Pippit CLI 与 Kling 国内版 CLI 集成、安全策略、测试策略及部署方式，供产品、前端、后端、测试和运维研发人员共同参考。</p>
+<h2 id="2-产品概述">2. 产品概述</h2>
+<p>VideoAgent 是一个面向内容创作者、营销人员和普通用户的 AI 视频创作平台。产品以“用户是导演”为核心，通过统一的左侧工作台进入 Agent、Skills、Videos、Assets 和 Docs；用户从首页创作框描述创意后创建项目，进入项目工作区与 VideoAgent 协作生成故事板并发起镜头生成。</p>
+<p>系统同时提供：</p>
+<ul>
+<li><strong>Agent：</strong> 首页创作入口和项目内 VideoAgent 对话。</li>
+<li><strong>Skills：</strong> 单一可搜索 Skill 目录，使用 <code>user_id/skill_id</code> 标识，并支持用户发布。</li>
+<li><strong>Videos：</strong> 可搜索社区作品流，展示作者、喜欢数并支持发布。</li>
+<li><strong>Assets：</strong> 用户成品与半成品作品库，按 Video/Skill 分页；视频悬浮预览，Skill 不显示封面。</li>
+<li><strong>Docs：</strong> 九份中英文文档、全文搜索、统一深色阅读主题、默认与导航等宽且可伸缩的文档目录，以及文档内可折叠章节目录。</li>
+</ul>
+<p>创作范式结合对话式生成、模板化制作和多模型工作台组织方式。生成能力通过统一 Provider 契约接入，使项目、故事板、镜头和任务状态不依赖单一模型服务。</p>
+<h2 id="3-产品目标与范围">3. 产品目标与范围</h2>
+<h3 id="3-1-mvp-目标">3.1 MVP 目标</h3>
+<ul>
+<li>首页采用左侧导航、连续视频背景、居中创作框、场景策略、Hook 控制和自定义透明下拉控件。</li>
+<li>创作输入框随内容行数自动向下增高；示例灵感仅在输入为空时显示，策略保持可切换。</li>
+<li>模型选择器由 <code>GET /providers/models</code> 提供目录（Kling 8 个、Pippit 8 个、Wanx 2 个视频模型），可用 <code>VIDEOAGENT_EXTRA_MODELS</code> / <code>VIDEOAGENT_DISABLED_MODELS</code> 调整；选项统一使用 <code>服务商/模型</code> 格式，接口不可用时回退到打包目录。</li>
+<li>搜索、语言、通知、积分和头像使用半透明表面；头像菜单左右边缘对齐导航栏的 13px 内边距，并沿用导航字号。菜单包含语言、通知、积分与带图标的账户操作，通知行带向右展开图标，齿轮位于头像行右端；语言行使用向右图标，点击后在头像菜单右侧独立打开浮层并纵向排列 English 与中文。</li>
+<li>Videos 展示作者与喜欢数，并支持发布。</li>
+<li>支持项目创建、编辑、恢复和删除。</li>
+<li>支持 Agent 生成创意方案和多镜头故事板。</li>
+<li>支持镜头参数编辑和积分成本估算。</li>
+<li>支持 Final Cut 发布前的视觉模型评估。</li>
+<li>支持项目级图片、视频和音频素材上传，并校验 MIME、文件头和大小。</li>
+<li>支持 FFmpeg 合成、21:9/16:9/9:16/1:1 交付版本、封面、字幕和音轨。</li>
+<li>支持限时分享链接、公开/私有权限、过期和撤销。</li>
+<li>支持用户独立积分账户与预扣、退款流水，隔离共享 Provider 账户的计费风险。</li>
+<li>支持管理员控制台、用户状态、积分调整、邀请码、生成开关和审计日志。</li>
+<li>支持服务端统一授权的 Pippit CLI。</li>
+<li>支持 Pippit 文本生成视频、任务查询和积分余额读取。</li>
+<li>支持 Kling 国内版 CLI 的文本生成视频、任务查询、动作控制和多模态参考能力。</li>
+<li>支持 Celery 后台轮询与前端任务状态轮询。</li>
+<li>保证 Provider Access Key、CLI 登录文件和 MCP 凭据不暴露给浏览器。</li>
+</ul>
+<h2 id="4-用户与核心场景">4. 用户与核心场景</h2>
+<h3 id="4-1-目标用户">4.1 目标用户</h3>
+<ul>
+<li>普通内容创作者。</li>
+<li>电商和产品营销人员。</li>
+<li>社交媒体运营人员。</li>
+<li>广告创意和短视频制作人员。</li>
+</ul>
+<h3 id="4-2-核心用户流程">4.2 核心用户流程</h3>
+<pre><code class="language-text">登录
+  → 在首页多设定创作框描述创意
+  → 提交时自动创建默认项目
+  → 直接进入项目工作区
+  → Agent 追问并生成创意方案
+  → 编辑故事板和镜头
+  → 查看预计积分
+  → 确认生成
+  → 查看生成进度
+  → 审核并重新生成镜头
+  → 继续编辑或准备下一轮生成</code></pre>
+<h2 id="5-总体架构">5. 总体架构</h2>
+<h3 id="5-1-实现架构">5.1 实现架构</h3>
+<pre><code class="language-text">┌─────────────────────────────────────────────────────────┐
+│ Next.js App                                             │
+│ 共享 Landing UI / 项目工作区 / 内嵌文档                  │
+└─────────────────────────┬───────────────────────────────┘
+                          │ HTTPS / JSON / polling
+┌─────────────────────────▼───────────────────────────────┐
+│ FastAPI /api/v1                                         │
+│ Auth / Projects / Agent / Jobs / Assets / Delivery      │
+│ Credits / Evaluation / Provider                         │
+└──────────┬──────────────────┬───────────────────────────┘
+           │                  │
+┌──────────▼─────────┐  ┌─────▼────────────────────────────┐
+│ LangGraph          │  │ SQLAlchemy Async                 │
+│ 单节点故事板规划   │  │ SQLite / PostgreSQL              │
+└──────────┬─────────┘  └──────────────────────────────────┘
+           │
+┌──────────▼───────────────────────────────────────────────┐
+│ Celery + Redis + Pippit CLI / Kling CLI / FFmpeg        │
+│ 任务提交 / 轮询 / 状态更新 / 媒体合成                    │
+└──────────────────────────────────────────────────────────┘</code></pre>
+<p>正式产品使用 Next.js Route Handler 将浏览器 <code>/api/account/*</code> 请求代理到 FastAPI，避免浏览器直接依赖后端域名。任务状态同步采用前端轮询：</p>
+<pre><code class="language-text">GET /jobs/{job_id} → FastAPI 查询 Provider → 更新数据库 → 返回最新状态</code></pre>
+<h2 id="6-技术栈">6. 技术栈</h2>
+<div class="table-wrap"><table><thead><tr>
+<th>模块</th>
+<th>技术</th>
+</tr></thead><tbody>
+<tr>
+<td>Web 前端</td>
+<td>Next.js 16 App Router、React 19、TypeScript 5.9</td>
+</tr>
+<tr>
+<td>UI</td>
+<td>Tailwind CSS 4、Lucide、共享 Landing CSS</td>
+</tr>
+<tr>
+<td>国际化</td>
+<td>next-intl 路由与翻译资源</td>
+</tr>
+<tr>
+<td>前端状态</td>
+<td>React 页面状态</td>
+</tr>
+<tr>
+<td>表单校验</td>
+<td>浏览器原生表单、Zod、Pydantic</td>
+</tr>
+<tr>
+<td>API</td>
+<td>FastAPI、Uvicorn</td>
+</tr>
+<tr>
+<td>Agent</td>
+<td>LangGraph</td>
+</tr>
+<tr>
+<td>模型调用</td>
+<td>LangChain OpenAI-compatible Provider</td>
+</tr>
+<tr>
+<td>数据校验</td>
+<td>Pydantic v2</td>
+</tr>
+<tr>
+<td>视频服务</td>
+<td>Pippit CLI、Kling 国内版 CLI、Wanx（DashScope）、Mock Provider</td>
+</tr>
+<tr>
+<td>服务端授权</td>
+<td>Pippit CLI 凭据与 Kling 国内版 CLI OAuth</td>
+</tr>
+<tr>
+<td>MCP</td>
+<td>Python MCP SDK</td>
+</tr>
+<tr>
+<td>数据库</td>
+<td>SQLite</td>
+</tr>
+<tr>
+<td>ORM</td>
+<td>SQLAlchemy 2 Async、asyncpg</td>
+</tr>
+<tr>
+<td>迁移</td>
+<td>启动时 <code>create_all</code></td>
+</tr>
+<tr>
+<td>任务队列</td>
+<td>Celery</td>
+</tr>
+<tr>
+<td>Broker</td>
+<td>Redis</td>
+</tr>
+<tr>
+<td>媒体处理</td>
+<td>FFmpeg / FFprobe</td>
+</tr>
+<tr>
+<td>媒体存储</td>
+<td>本地文件系统（开发基线）</td>
+</tr>
+<tr>
+<td>实时事件</td>
+<td>任务状态轮询</td>
+</tr>
+<tr>
+<td>用户认证</td>
+<td>自研 Session、Argon2、HttpOnly Cookie</td>
+</tr>
+<tr>
+<td>凭据加密</td>
+<td>cryptography AES-256-GCM</td>
+</tr>
+<tr>
+<td>日志</td>
+<td>structlog</td>
+</tr>
+<tr>
+<td>单元测试</td>
+<td>pytest、pytest-asyncio</td>
+</tr>
+<tr>
+<td>前端测试</td>
+<td>Vitest、Testing Library、jsdom</td>
+</tr>
+<tr>
+<td>端到端测试</td>
+<td>Playwright + Mock Provider</td>
+</tr>
+<tr>
+<td>Python 环境</td>
+<td>uv、pyproject.toml</td>
+</tr>
+<tr>
+<td>代码质量</td>
+<td>Ruff、mypy</td>
+</tr>
+<tr>
+<td>本地环境</td>
+<td>PowerShell 脚本；Docker Compose 为可选基础设施</td>
+</tr>
+</tbody></table></div>
+<p>依赖版本以 <code>pnpm-lock.yaml</code>、<code>uv.lock</code> 和 <code>pyproject.toml</code> 为准。</p>
+<h2 id="7-项目结构">7. 项目结构</h2>
+<pre><code class="language-text">VideoAgent/
+├── apps/
+│   ├── web/                        # Next.js 正式产品
+│   │   ├── messages/               # 中英文资源脚手架
+│   │   ├── public/docs/            # 内嵌文档静态产物
+│   │   ├── src/app/                # 路由、认证、项目页面
+│   │   ├── src/components/         # 首页适配、项目列表和工作区
+│   │   ├── src/i18n/               # next-intl 路由配置
+│   │   └── tests/
+├── packages/
+│   └── landing/                    # 共享 Landing UI
+├── services/
+│   └── api/
+│       ├── pyproject.toml
+│       ├── src/videoagent/
+│       │   ├── api/
+│       │   ├── agent/
+│       │   ├── providers/
+│       │   ├── services/
+│       │   ├── workers/
+│       │   ├── db.py
+│       │   ├── models.py
+│       │   ├── schemas.py
+│       │   └── main.py
+│       └── tests/
+├── scripts/                        # 启动、检查与文档构建
+├── docs/
+├── .github/workflows/              # CI、Pages、安全扫描
+├── deploy/docker-compose.yml
+├── README.md
+└── .env.example</code></pre>
+<p>前后端契约以 FastAPI 生成的 OpenAPI 文档为准。</p>
+<h2 id="8-模块划分">8. 模块划分</h2>
+<div class="table-wrap"><table><thead><tr>
+<th>模块</th>
+<th>职责</th>
+</tr></thead><tbody>
+<tr>
+<td><code>api.auth</code></td>
+<td>注册、登录、会话和用户信息</td>
+</tr>
+<tr>
+<td><code>api.projects</code></td>
+<td>项目生命周期和权限</td>
+</tr>
+<tr>
+<td><code>api.storyboards</code></td>
+<td>故事板读取和整体替换</td>
+</tr>
+<tr>
+<td><code>api.agent</code></td>
+<td>消息读取、消息发送和故事板规划</td>
+</tr>
+<tr>
+<td><code>api.generation</code></td>
+<td>积分估算、生成提交和任务状态刷新</td>
+</tr>
+<tr>
+<td><code>api.evaluation</code></td>
+<td>制作进度查询、Final Cut 视觉评估</td>
+</tr>
+<tr>
+<td><code>api.providers</code></td>
+<td>Pippit 服务端状态和积分余额</td>
+</tr>
+<tr>
+<td><code>api.assets</code></td>
+<td>上传、下载、导出与分享</td>
+</tr>
+<tr>
+<td><code>api.credits</code></td>
+<td>用户独立积分余额</td>
+</tr>
+<tr>
+<td><code>api.admin</code></td>
+<td>管理总览、用户、积分、任务、邀请码、设置与审计</td>
+</tr>
+<tr>
+<td><code>api.health</code></td>
+<td>API 与数据库健康检查</td>
+</tr>
+<tr>
+<td><code>middleware</code></td>
+<td>同源写请求校验与认证/生成/上传限流</td>
+</tr>
+<tr>
+<td><code>agent.graph</code></td>
+<td>单节点 LangGraph：<code>plan_storyboard</code></td>
+</tr>
+<tr>
+<td><code>agent.planner</code></td>
+<td>本地确定性规划器和 OpenAI-compatible 规划器</td>
+</tr>
+<tr>
+<td><code>providers.base</code></td>
+<td>Provider 抽象接口</td>
+</tr>
+<tr>
+<td><code>providers.pippit</code></td>
+<td>Pippit CLI 适配器</td>
+</tr>
+<tr>
+<td><code>providers.mock</code></td>
+<td>无外部依赖的测试 Provider</td>
+</tr>
+<tr>
+<td><code>providers.kling_cli</code></td>
+<td>Kling 国内版 CLI Provider</td>
+</tr>
+<tr>
+<td><code>providers.kling</code>、<code>providers.mcp_client</code>、<code>providers.oauth</code></td>
+<td>兼容的 Kling MCP Provider、工具客户端与 OAuth</td>
+</tr>
+<tr>
+<td><code>services.storyboards</code></td>
+<td>故事板领域操作</td>
+</tr>
+<tr>
+<td><code>services.generation_jobs</code></td>
+<td>Provider 状态与 Shot 状态联动</td>
+</tr>
+<tr>
+<td><code>services.progress</code></td>
+<td>基于工作流与 Shot 完成度的制作进度</td>
+</tr>
+<tr>
+<td><code>services.visual_review</code></td>
+<td>提取成片帧并调用配置的视觉评估模型</td>
+</tr>
+<tr>
+<td><code>services.media</code></td>
+<td>媒体校验、结果落地、FFmpeg 合成、封面与分享 Token</td>
+</tr>
+<tr>
+<td><code>services.credits</code></td>
+<td>用户积分账户、预扣与幂等退款</td>
+</tr>
+<tr>
+<td><code>workers.tasks</code></td>
+<td>Celery 任务轮询</td>
+</tr>
+</tbody></table></div>
+<h2 id="9-agent-设计">9. Agent 设计</h2>
+<h3 id="9-1-基本策略-agent-使用一个主-agent-和一个确定性节点-不采用无限制-react-循环-也不将相互耦合的创作职责拆成多个自由对话-agent">9.1 基本策略 Agent 使用一个主 Agent 和一个确定性节点，不采用无限制 ReAct 循环，也不将相互耦合的创作职责拆成多个自由对话 Agent。</h3>
+<ul>
+<li>LangGraph 负责故事板规划。</li>
+<li>配置 LLM 时由 LangChain OpenAI-compatible Provider 执行模型调用；未配置时使用本地确定性规划器。</li>
+<li>Pydantic 校验模型输出和工具参数。</li>
+<li>Celery 执行 Provider 任务轮询。</li>
+<li>项目、对话、故事板和生成任务保存到关系数据库。</li>
+</ul>
+<p>Agent 图：</p>
+<pre><code class="language-text">START
+  → plan_storyboard
+  → END</code></pre>
+<p><code>plan_storyboard</code> 接收项目标题、Brief、用户消息、Locale、工作流阶段与状态， 输出 <code>assistant_message</code> 和经 Pydantic 校验的 Character/Shot 计划，并同步持久化消息和故事板。 远程 Planner 受 <code>VIDEOAGENT_LLM_TIMEOUT_SECONDS</code> 限制；超时、网络失败或结构化结果 无法解析时，本次规划明确回退到本地确定性 Planner，并在回复中提示用户。兜底结果仍经过 同一套 Schema 校验和审批流程，前端遇到未恢复的 API 错误则显示可重试弹窗。</p>
+<h3 id="9-2-context-与-memory">9.2 Context 与 Memory</h3>
+<ul>
+<li>Context 是单次规划调用的有界输入：项目标题、Brief、当前用户请求、Locale、</li>
+<p>工作流阶段/状态、当前 Character/Shot 摘要、最近对话和可选 Skill 指令。</p>
+<li>短期 Memory 从关系数据库读取最近 8 条历史消息，每条最多保留 600 字符；</li>
+<p>当前请求不重复放入历史。故事板上下文最多读取前 20 个 Shot。</p>
+<li>长期 Memory 是数据库事实：Project、Conversation/Message、ProjectWorkflow、</li>
+<p>Storyboard、Character、Shot、Asset 和 GenerationJob。任何写操作都以数据库为唯一事实来源。</p>
+<li>当前不引入向量数据库，也不把 Provider 原始上下文写入 Prompt。后续可增加</li>
+<p>项目摘要与向量检索，但必须有 TTL、用户隔离和删除策略。</p>
+</ul>
+<h3 id="9-3-skill-调用">9.3 Skill 调用</h3>
+<p>Composer 选择的 Skill 先写入项目 Brief 的 <code>Production settings</code>。规划前， Context Builder 解析 Skill ID；如果当前用户发布过同名 UserSkill，则加载其 instructions 和 starter prompt 并加入规划 Context。内置 Skill 没有数据库指令时， 只把 Skill ID 作为创作约束传入。</p>
+<p>Skill 不是 HTTP 工具调用，也不会在规划阶段直接生成视频。计费 Provider 只在用户 明确批准后，由 Generation API 调用。</p>
+<h3 id="9-4-mcp-调用边界">9.4 MCP 调用边界</h3>
+<p>Storyboard Agent 当前不直接持有 MCP 工具，避免模型在规划阶段自行产生付费副作用。 Kling MCP 位于 Provider 层：选择 Kling 且 <code>VIDEOAGENT_KLING_BACKEND=mcp</code> 时， Provider Resolver 使用当前用户的 OAuth Token 创建 <code>StreamableHTTPToolClient</code>； <code>KlingVideoProvider</code> 再调用 <code>text_to_video</code>、<code>image_to_video</code> 或 <code>query_tasks</code>。 默认国内版 CLI 路径由受控子进程完成同类调用。角色图片当前通过 Kling CLI 的文生图/ 参考图生图执行。</p>
+<h3 id="9-5-agent-行为可观测性">9.5 Agent 行为可观测性</h3>
+<p>每次 Agent run 使用客户端提供的 <code>run_id</code> 记录：</p>
+<pre><code class="language-text">context → memory → skill → planning → validation → state → reply</code></pre>
+<p>事件写入 <code>agent_activities</code> 表，前端以 350ms 间隔轮询该 run 的事件，并在 Agent 等待区显示实时步骤。事件只描述真实发生的上下文装载、规划、校验和 状态写入，不把未调用的 MCP 或 Skill 工具显示为已执行。</p>
+<h2 id="10-langgraph-与-celery">10. LangGraph 与 Celery</h2>
+<p>职责边界：</p>
+<ul>
+<li>LangGraph 只生成故事板计划。</li>
+<li>Celery 轮询 Provider 任务。</li>
+<li>数据库保存项目、故事板、镜头和生成任务的最终状态。</li>
+</ul>
+<p>生成流程：</p>
+<ol>
+<li>LangGraph 或用户操作创建镜头和故事板。</li>
+<li>用户批准生成。</li>
+<li>FastAPI 创建数据库任务和本地幂等键。</li>
+<li>Provider 适配器提交任务。</li>
+<li>保存标准化任务引用。</li>
+<li>Celery 轮询任务状态。</li>
+<li>前端每 5 秒请求 <code>GET /jobs/{job_id}</code> 触发状态刷新。</li>
+<li>更新 Job、Shot 和 Provider 原始响应。</li>
+</ol>
+<p>具备不确定性的提交不能自动重发。提交超时但未获得 Provider Task ID 时，任务进入 <code>submission_uncertain</code>，通过查询账户近期任务进行人工或自动对账。</p>
+<h2 id="11-provider-集成">11. Provider 集成</h2>
+<h3 id="11-1-pippit-cli">11.1 Pippit CLI</h3>
+<pre><code class="language-text">运维在 API 主机安装 Pippit CLI
+  → 运维执行 pippit-tool-cli login
+  → CLI 将设备凭据保存到操作系统安全存储
+  → 或 CI 注入 VIDEOAGENT_PIPPIT_ACCESS_KEY
+  → FastAPI 通过受限子进程调用 CLI
+  → 读取 Pippit 账户状态和积分</code></pre>
+<p>Pippit 授权由服务端统一持有。Provider 层负责积分读取、生成提交、任务查询和结果标准化。</p>
+<h3 id="11-2-provider-接口">11.2 Provider 接口</h3>
+<pre><code class="language-python">class VideoProvider(Protocol):
+    name: str
+    async def estimate(self, request: GenerationRequest) -&gt; CostEstimate: ...
+    async def submit(self, request: GenerationRequest) -&gt; ProviderJob: ...
+    async def status(self, job_id: str) -&gt; ProviderJob: ...</code></pre>
+<h3 id="11-3-pippit-能力">11.3 Pippit 能力</h3>
+<pre><code class="language-text">pippit-tool-cli status
+pippit-tool-cli get-credit-balance
+pippit-tool-cli generate-video
+pippit-tool-cli query-result</code></pre>
+<p>Provider 使用参数数组启动 CLI，不经过 Shell 字符串拼接；stdout 仅接受 JSON，stderr 和完整命令参数不返回到浏览器。 模型与分辨率由服务端环境变量可选配置，留空时使用 CLI 服务的默认值。</p>
+<h3 id="11-4-kling-国内版-cli">11.4 Kling 国内版 CLI</h3>
+<p>Kling 通过 <code>@klingai/cli-cn</code> 的国内站内置 MCP 端点暴露视频能力：</p>
+<ul>
+<li>文本生成视频。</li>
+<li>图生视频与首尾帧。</li>
+<li>动作控制。</li>
+<li>Omni-Ref 多模态参考。</li>
+<li>Kling 4.0 的 3 至 30 秒时长、720p/1080p 输出与最多 10 图片、5 视频、3 音频的组合参考。</li>
+<li>任务查询和结果 URL 解析。</li>
+</ul>
+<p>CLI 负责国内站 OAuth、MCP 传输和工具参数。Provider 适配器将 Kling 的 <code>generationId</code>、任务状态、错误和结果 URL 映射到与 Pippit 相同的 <code>VideoProvider</code> 契约。<code>VIDEOAGENT_KLING_EXPECTED_USER_ID</code> 用于校验登录账号。</p>
+<h3 id="11-5-凭据与进程安全">11.5 凭据与进程安全</h3>
+<ul>
+<li>CLI 登录文件由操作系统安全存储管理，不写入仓库或数据库。</li>
+<li><code>VIDEOAGENT_PIPPIT_ACCESS_KEY</code> 仅作为服务端秘密环境变量注入子进程。</li>
+<li>浏览器、API 响应和日志均不返回 Access Key。</li>
+<li>CLI 命令使用 <code>asyncio.create_subprocess_exec</code> 的参数数组形式执行。</li>
+<li>子进程受超时控制；超时后终止进程，不自动重提计费任务。</li>
+<li>Web 进程必须只允许受信用户触发生成，并在调用前执行显式审批。</li>
+</ul>
+<h2 id="12-数据模型">12. 数据模型</h2>
+<div class="table-wrap"><table><thead><tr>
+<th>表</th>
+<th>关键字段</th>
+<th>说明</th>
+</tr></thead><tbody>
+<tr>
+<td><code>users</code></td>
+<td><code>id</code>, <code>email</code>, <code>locale</code>, <code>status</code></td>
+<td>用户和语言偏好</td>
+</tr>
+<tr>
+<td><code>sessions</code></td>
+<td><code>id</code>, <code>user_id</code>, <code>expires_at</code></td>
+<td>服务端会话</td>
+</tr>
+<tr>
+<td><code>projects</code></td>
+<td><code>id</code>, <code>owner_id</code>, <code>title</code>, <code>state</code>, <code>brief</code></td>
+<td>视频项目</td>
+</tr>
+<tr>
+<td><code>conversations</code></td>
+<td><code>id</code>, <code>project_id</code></td>
+<td>项目对话</td>
+</tr>
+<tr>
+<td><code>messages</code></td>
+<td><code>id</code>, <code>role</code>, <code>content</code>, <code>metadata</code></td>
+<td>对话消息</td>
+</tr>
+<tr>
+<td><code>agent_activities</code></td>
+<td><code>project_id</code>, <code>run_id</code>, <code>sequence</code>, <code>kind</code>, <code>status</code></td>
+<td>可观测的 Agent run 步骤</td>
+</tr>
+<tr>
+<td><code>workspace_folders</code></td>
+<td><code>id</code>, <code>owner_id</code>, <code>name</code></td>
+<td>历史对话的项目目录</td>
+</tr>
+<tr>
+<td><code>workspace_folder_items</code></td>
+<td><code>folder_id</code>, <code>project_id</code></td>
+<td>对话与项目目录的收纳关系</td>
+</tr>
+<tr>
+<td><code>project_workflows</code></td>
+<td><code>project_id</code>, <code>stage</code>, <code>status</code></td>
+<td>整体设定、大纲、剧本与生成审批状态</td>
+</tr>
+<tr>
+<td><code>user_skills</code></td>
+<td><code>owner_id</code>, <code>skill_id</code>, <code>instructions</code>, <code>input_schema</code>, <code>output_schema</code></td>
+<td>用户发布的结构化 Skill</td>
+</tr>
+<tr>
+<td><code>skill_engagement_likes</code></td>
+<td><code>skill_key</code>, <code>user_id</code></td>
+<td>用户与任意 Skill 的唯一点赞记录</td>
+</tr>
+<tr>
+<td><code>skill_engagement_usages</code></td>
+<td><code>skill_key</code>, <code>user_id</code></td>
+<td>用户与任意 Skill 的去重使用信号</td>
+</tr>
+<tr>
+<td><code>hots_posts</code></td>
+<td><code>owner_id</code>, <code>asset_id</code>, <code>title</code>, <code>prompt</code>, <code>skill_id</code>, <code>like_count</code></td>
+<td>社区视频发布及详情</td>
+</tr>
+<tr>
+<td><code>hots_likes</code></td>
+<td><code>post_id</code>, <code>user_id</code></td>
+<td>用户与 Videos 作品的唯一点赞记录</td>
+</tr>
+<tr>
+<td><code>storyboards</code></td>
+<td><code>id</code>, <code>project_id</code>, <code>version</code></td>
+<td>每个项目唯一的当前故事板</td>
+</tr>
+<tr>
+<td><code>storyboard_versions</code></td>
+<td><code>project_id</code>, <code>revision</code>, <code>snapshot</code>, <code>created_by_id</code></td>
+<td>不可变故事板快照，用于保存与回滚</td>
+</tr>
+<tr>
+<td><code>characters</code></td>
+<td><code>id</code>, <code>storyboard_id</code>, <code>index</code>, <code>name</code>, prompts</td>
+<td>持续角色的描述与可复用图片提示词</td>
+</tr>
+<tr>
+<td><code>scenes</code></td>
+<td><code>id</code>, <code>storyboard_id</code>, <code>index</code>, <code>name</code>, <code>location</code>, prompts</td>
+<td>可复用场景、场地与参考图提示词</td>
+</tr>
+<tr>
+<td><code>shots</code></td>
+<td><code>id</code>, <code>storyboard_id</code>, <code>index</code>, <code>prompt_en</code>, <code>prompt_zh</code>, <code>status</code></td>
+<td>镜头定义</td>
+</tr>
+<tr>
+<td><code>provider_connections</code></td>
+<td><code>id</code>, <code>user_id</code>, <code>provider</code>, <code>encrypted_tokens</code></td>
+<td>Provider 授权信息</td>
+</tr>
+<tr>
+<td><code>oauth_flows</code></td>
+<td><code>id</code>, <code>state_hash</code>, <code>provider</code>, <code>expires_at</code></td>
+<td>OAuth 事务状态</td>
+</tr>
+<tr>
+<td><code>generation_jobs</code></td>
+<td><code>id</code>, <code>shot_id</code>, <code>idempotency_key</code>, <code>provider_task_id</code>, <code>status</code></td>
+<td>生成任务与 Provider 原始响应</td>
+</tr>
+<tr>
+<td><code>credit_accounts</code></td>
+<td><code>user_id</code>, <code>balance</code></td>
+<td>用户独立积分余额</td>
+</tr>
+<tr>
+<td><code>credit_entries</code></td>
+<td><code>user_id</code>, <code>amount</code>, <code>reason</code>, <code>reference_id</code></td>
+<td>可审计的预扣与退款流水</td>
+</tr>
+<tr>
+<td><code>assets</code></td>
+<td><code>owner_id</code>, <code>project_id</code>, <code>shot_id</code>, <code>kind</code>, <code>storage_key</code>, <code>permission</code></td>
+<td>上传、生成、交付与封面资产</td>
+</tr>
+<tr>
+<td><code>share_links</code></td>
+<td><code>asset_id</code>, <code>token_hash</code>, <code>expires_at</code>, <code>revoked_at</code>, <code>access_count</code></td>
+<td>限时分享与访问计数</td>
+</tr>
+<tr>
+<td><code>project_collaborations</code></td>
+<td><code>project_id</code>, <code>token_hash</code>, <code>permission</code>, <code>expires_at</code></td>
+<td>可撤销的项目协作邀请</td>
+</tr>
+<tr>
+<td><code>project_collaborators</code></td>
+<td><code>project_id</code>, <code>user_id</code>, <code>permission</code></td>
+<td>已接受邀请的协作者与角色</td>
+</tr>
+<tr>
+<td><code>platform_settings</code></td>
+<td><code>key</code>, <code>value</code>, <code>updated_by</code></td>
+<td>生成开关与注册模式</td>
+</tr>
+<tr>
+<td><code>invite_codes</code></td>
+<td><code>code_hash</code>, <code>max_uses</code>, <code>use_count</code>, <code>expires_at</code></td>
+<td>邀请制注册</td>
+</tr>
+<tr>
+<td><code>admin_audit_logs</code></td>
+<td><code>admin_id</code>, <code>action</code>, <code>target_type</code>, <code>target_id</code></td>
+<td>管理操作审计</td>
+</tr>
+</tbody></table></div>
+<p>统一使用 UUID 主键、UTC 时间戳和数据库外键。数据库使用通用 <code>JSON</code> 字段保存 Provider 原始响应。</p>
+<h2 id="13-核心状态定义">13. 核心状态定义</h2>
+<h3 id="13-1-项目状态">13.1 项目状态</h3>
+<pre><code class="language-text">draft
+planning
+awaiting_plan_approval
+generating
+review
+assembling
+completed
+failed
+archived</code></pre>
+<h3 id="13-2-镜头状态">13.2 镜头状态</h3>
+<pre><code class="language-text">draft
+ready
+queued
+generating
+completed
+failed
+cancelled</code></pre>
+<h3 id="13-3-生成任务状态">13.3 生成任务状态</h3>
+<pre><code class="language-text">pending
+submission_uncertain
+submitted
+queued
+running
+succeeded
+failed
+cancelled</code></pre>
+<h2 id="14-api-设计">14. API 设计</h2>
+<h3 id="14-1-通用规范">14.1 通用规范</h3>
+<ul>
+<li>基础路径：<code>/api/v1</code>。</li>
+<li>认证：HttpOnly 服务端会话 Cookie。</li>
+<li>成功响应使用 JSON。</li>
+<li>错误统一返回稳定错误码。</li>
+<li>项目列表一次性返回。</li>
+<li>生成写操作要求 <code>Idempotency-Key</code> 请求头。</li>
+<li>OpenAPI 是前后端接口契约。</li>
+</ul>
+<p>统一错误响应：</p>
+<pre><code class="language-json">{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;GENERATION_APPROVAL_REQUIRED&quot;,
+    &quot;message&quot;: &quot;Generation requires explicit approval.&quot;,
+    &quot;details&quot;: {},
+    &quot;requestId&quot;: &quot;req_...&quot;
+  }
+}</code></pre>
+<h3 id="14-2-主要接口">14.2 主要接口</h3>
+<div class="table-wrap"><table><thead><tr>
+<th>方法</th>
+<th>路径</th>
+<th>用途</th>
+</tr></thead><tbody>
+<tr>
+<td>GET</td>
+<td><code>/health</code></td>
+<td>API 与数据库健康检查</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/auth/register</code></td>
+<td>注册</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/auth/login</code></td>
+<td>登录</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/auth/logout</code></td>
+<td>退出</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/auth/me</code></td>
+<td>当前用户</td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td><code>/auth/me</code></td>
+<td>更新语言偏好</td>
+</tr>
+<tr>
+<td>GET/POST</td>
+<td><code>/projects</code></td>
+<td>项目列表和创建</td>
+</tr>
+<tr>
+<td>GET/PATCH/DELETE</td>
+<td><code>/projects/{id}</code></td>
+<td>读取、重命名和归档项目</td>
+</tr>
+<tr>
+<td>GET/POST</td>
+<td><code>/projects/{id}/messages</code></td>
+<td>读取历史或发送 Agent 消息</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/projects/{id}/agent-activity/{run_id}</code></td>
+<td>读取单次 Agent run 的可观测步骤</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/workspace</code></td>
+<td>项目目录和最近对话</td>
+</tr>
+<tr>
+<td>POST/PATCH/DELETE</td>
+<td><code>/workspace/folders</code></td>
+<td>创建、重命名和删除项目目录</td>
+</tr>
+<tr>
+<td>PUT</td>
+<td><code>/workspace/threads/{id}/folder</code></td>
+<td>收纳或移出历史对话</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/projects/{id}/workflow</code></td>
+<td>读取逐层审批状态</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/projects/{id}/workflow/decision</code></td>
+<td>批准、调整或自定义修改当前阶段</td>
+</tr>
+<tr>
+<td>GET/POST</td>
+<td><code>/skills</code></td>
+<td>读取和保存用户 Skill</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/skills/optimize</code></td>
+<td>使用 AI 将粗略想法整理为结构化 Skill</td>
+</tr>
+<tr>
+<td>GET/POST</td>
+<td><code>/hots</code></td>
+<td>社区列表与视频发布</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/hots/{id}/video</code></td>
+<td>播放公开社区视频</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/projects/{id}/storyboard</code></td>
+<td>获取故事板</td>
+</tr>
+<tr>
+<td>PUT</td>
+<td><code>/projects/{id}/storyboard</code></td>
+<td>整体替换故事板</td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td><code>/projects/{id}/storyboard/order</code></td>
+<td>调整镜头顺序并保留 Shot ID</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/characters/{id}/estimate</code>、<code>/assets</code>、<code>/generate</code></td>
+<td>角色图片估算、上传与生成</td>
+</tr>
+<tr>
+<td>PATCH</td>
+<td><code>/projects/{id}/storyboard/scenes/{scene_id}</code></td>
+<td>编辑 Scene 名称、地点和 Prompt</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/scenes/{id}/assets</code></td>
+<td>上传 Scene 参考图</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/scenes/{id}/estimate</code>、<code>/generate</code></td>
+<td>Scene 图片估算与文生图/图生图生成</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/projects/{id}/collaborations</code></td>
+<td>创建查看或编辑协作链接</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/collaborations/{token}/accept</code></td>
+<td>接受邀请并加入项目</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/projects/{id}/progress</code></td>
+<td>实时制作进度</td>
+</tr>
+<tr>
+<td>GET/POST</td>
+<td><code>/projects/{id}/visual-review/models</code>、<code>/visual-review</code></td>
+<td>Final Cut 视觉评估</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/shots/{id}/estimate</code></td>
+<td>积分估算</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/shots/{id}/generate</code></td>
+<td>创建生成任务</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/jobs/{id}</code></td>
+<td>查询任务</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/providers/pippit</code></td>
+<td>服务端 Pippit 状态</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/providers/pippit/credits</code></td>
+<td>Pippit 积分余额</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/credits</code></td>
+<td>当前用户积分余额</td>
+</tr>
+<tr>
+<td>GET/POST</td>
+<td><code>/projects/{id}/assets</code></td>
+<td>项目资产列表与上传</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/assets/{id}/content</code></td>
+<td>读取私有资产</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/projects/{id}/exports</code></td>
+<td>合成并导出成片</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/assets/{id}/share</code></td>
+<td>创建限时分享</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/hots/from-asset/{asset_id}</code></td>
+<td>直接发布已导出的成片</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/shares/{id}</code></td>
+<td>撤销分享</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/shares/{token}/content</code></td>
+<td>读取分享资产</td>
+</tr>
+<tr>
+<td>GET/PATCH</td>
+<td><code>/admin/settings</code></td>
+<td>读取和更新生成、注册策略</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/admin/overview</code></td>
+<td>管理总览</td>
+</tr>
+<tr>
+<td>GET/PATCH</td>
+<td><code>/admin/users</code>、<code>/admin/users/{id}</code></td>
+<td>用户列表与状态</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/admin/users/{id}/credits</code></td>
+<td>管理员调整积分</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/admin/jobs</code></td>
+<td>生成任务列表</td>
+</tr>
+<tr>
+<td>POST</td>
+<td><code>/admin/jobs/{id}/refund</code></td>
+<td>人工退款</td>
+</tr>
+<tr>
+<td>GET/POST</td>
+<td><code>/admin/invites</code></td>
+<td>邀请码列表与创建</td>
+</tr>
+<tr>
+<td>DELETE</td>
+<td><code>/admin/invites/{id}</code></td>
+<td>撤销邀请码</td>
+</tr>
+<tr>
+<td>GET</td>
+<td><code>/admin/audit</code></td>
+<td>管理审计日志</td>
+</tr>
+</tbody></table></div>
+<h2 id="15-前端设计">15. 前端设计</h2>
+<h3 id="15-1-信息架构">15.1 信息架构</h3>
+<ul>
+<li>公共入口：左侧导航、连续视频背景、居中创作框、灵感快捷项和八项生成设置。</li>
+<li>App 左侧导航在 VideoAgent 品牌右侧提供折叠控制，可收起为仅图标模式，右侧内容始终填满剩余空间；Docs 下方固定为 Projects 分组和 Recents 时序历史，两个分组在未登录和空数据时也显示，默认展开且可折叠。</li>
+<li>对话只使用 <code>/en#conversation/{project_id}</code> 哈希视图，不开放独立项目详情页；对话切换保持应用外壳挂载，只高亮当前对话记录。</li>
+<li>视频轮播作为 Agent、Skills、Videos、Assets、Docs 和会话页共用的持久半透明背景。</li>
+<li>Projects 行提供新建项目表单入口；Recents 行提供新建对话入口并返回 Agent。两行均带展开/收起图标。</li>
+<li><code>Agent</code>：首页创作入口和 VideoAgent 对话。</li>
+<li><code>Skills</code>：统一可搜索 Skill 目录，卡片显示 <code>user_id/skill_id</code>；Kling 原生能力使用 <code>kling</code>，跨 Provider 工作流使用 <code>video_agent</code>，用户可发布 Skill。</li>
+<li>Skill Studio 将用户 Skill 持久化到数据库；发布前包含用途、执行规范、质量门禁、启动提示词和输入/输出契约，并提供 AI 优化。</li>
+<li>公开 Skill 可被其他登录用户发现；目录按生成、叙事、工作流、后期、评估和工具分类。</li>
+<li>Skill 点赞按用户和 Skill 唯一，使用数按用户和 Skill 唯一；榜单评分为 <code>使用数 × 2 + 点赞数 × 3</code>，作者不能给自己的 Skill 点赞。</li>
+<li>内置 <code>video_agent/skill_synthesis</code> 用于帮助用户编写和合成新的 Skill，点击后直接打开 Skill Studio。</li>
+<li><code>Agent</code>：首页提供产品广告、创作者 Vlog、微短剧、音乐 MV、视频本地化和批量测款六类策略；选择后统一设置提示词、Skill、Hook、风格、画幅、时长和审核模式，再次点击当前项会恢复应用前草稿。</li>
+<li>Skills 目录还覆盖视频本地化、批量变体、剧本助手、智能预演、运镜设计、音乐 MV、参考复刻和外部 Agent 接力。</li>
+<li><code>Videos</code>：可搜索社区瀑布流，视频自动播放，按 Vlog、产品、短剧、音乐、本地化和营销分类；按用户去重点赞排名，作者不能给自己的作品点赞。</li>
+<li>Skills 与 Videos 前三名展示预计奖励：Skills 为 500/300/150 积分，Videos 为 300/180/100 积分；实际发放作为可审计运营操作执行。</li>
+<li>Videos 发布必须上传 MP4，可填写标题、描述和 Skill；发布视频持久化并出现在作者 Assets。</li>
+<li><code>Assets</code>：通过 Video 与 Skill 两个内部分页切换，支持搜索；Video 卡片悬浮静音播放，Skill 卡片不显示封面；卡片只展示权限和 <code>yyyy-mm-dd</code> 编辑时间。</li>
+<li>Assets 展示当前用户真实发布的 Videos 和 Skill；点击卡片打开详情，视频详情可直接播放。</li>
+<li><code>Docs</code>：按 PRD、策略、Arch、API、Model、Dev、Test、Ops 展示中英文文档，支持全文搜索。</li>
+<li>项目工作区采用 IDE 式布局：把视频项目当作一个软件工程，<code>Procedures</code> 是构建管线</li>
+<p>（<code>Configs</code>、<code>Interfaces</code>、<code>Implementations</code>），<code>Objects</code> 是带类型的运行时实体 （<code>Characters</code>、<code>Scenes</code>、<code>Shots</code>、<code>FinalCuts</code>），每次生成都是一次调用并产出不可变 的 take。<strong>Take</strong> 是某个 Shot 的一次生成结果（一条可比较、可替换的片子）；<strong>Version</strong> 是整个 Storyboard 的不可变快照（更接近 Git commit，而不是一条片子）。用影视语言说， <code>Procedures</code> 是制作流程（<code>Configs</code> = 项目配置，<code>Interfaces</code> = 已批准大纲/契约， <code>Implementations</code> = 剧本实现），<code>Objects</code> 是拍摄时打交道的实体（角色、场景、镜头、成片）。 可压缩历史导航、独立 <code>Versions</code> 历史面板、中央编辑画布和右侧审批式 Agent 共同组成工作区。</p>
+<li>Assets 与 Agent 侧栏可折叠为带标签的窄轨；展开宽度使用响应式比例，适配不同桌面尺寸。</li>
+<li><code>Procedures</code> 包含可编辑的 <code>Configs</code>、<code>Interfaces</code>、<code>Implementations</code>；<code>Objects</code></li>
+<p>包含 <code>Characters</code>、<code>Scenes</code>、<code>Shots</code> 和 <code>FinalCuts</code>。<code>Versions</code> 不是对象目录， 而是 Storyboard 快照历史，支持查看和回滚。Character 与 Scene 各自承接参考图， 每个 Shot 使用一个合并页面；空目录不显示等待文案。</p>
+<li>画布标题栏显示最近保存时间，并提供 <code>Save</code> 与 <code>Share</code>；保存生成不可变快照，</li>
+<p>回滚将当前内容恢复为快照中的 Storyboard。</p>
+<li>Configs 从对话中提炼 <code>属性 / 值</code>，不直接展示原始问答或批准消息。</li>
+<li>属性抽取先排除语言纠错等元指令，再识别结构化的时长、形式、产品、开场、发展、结尾、</li>
+<p>基调和视觉方向；英文界面对可识别的中文术语做英文归一化，翻译不确定的内容不展示。</p>
+<li>Shot、Character 与 Scene 页面可直接编辑描述和 Prompt；上传素材自动追加</li>
+<p><code>@&lt;asset-id&gt;</code>，多个参考按 Prompt 中出现顺序提交。Shot 可覆盖模型、任务类型、 音频与分辨率。</p>
+<li>Shot/Character/Scene 结果位于对应目录下，支持最终选用、复制 ID、预览和删除。</li>
+<li>导航、Assets、Canvas、Agent 默认等宽并支持拖拽调整；账号下拉集中语言、通知、积分和账户操作。</li>
+<li>项目目录将展开按钮放在蓝色目录图标左侧；被收纳的对话从 Recents 移入对应目录，并以缩进子项显示。</li>
+<li>品牌与浏览器标签页图标统一使用蓝色播放键；激活导航图标采用填充/线框反转。</li>
+<li>管理后台使用独立控制台布局，与用户创作界面隔离。</li>
+</ul>
+<h3 id="15-2-项目工作区">15.2 项目工作区</h3>
+<p>桌面端采用四级工作区：</p>
+<pre><code class="language-text">历史导航（Projects / Recents）
+  → 当前对话资产树
+  → 选中的文档、图片、视频或镜头画布
+  → 带审批选项的 Agent 对话</code></pre>
+<p>移动端采用标签页：</p>
+<pre><code class="language-text">History | Assets | Canvas | Agent</code></pre>
+<p>历史导航支持压缩，Recent 对话可拖入项目目录，也可拖回全部对话列表。Agent 按“整体设定 → 分集/分镜大纲 → 逐场剧本 → 可生成”推进；每一步都必须由用户 批准，调整与自定义意见不会跳过当前阶段。</p>
+<p>镜头生成在“可生成”审批完成前保持禁用，镜头检查器会直接提示需要先在 Agent 中批准。</p>
+<p>中央编辑区使用自己的紧凑面板栏，不设置页面级项目标题栏；标题和场记板图标固定为 <code>Storyboard</code>，不随 Configs、文档、角色、镜头或素材变化，Share 固定在面板栏最右侧。</p>
+<p>只有本次新返回的 Agent 回复执行一次流式显示；历史消息和已完成回复直接静态展示，折叠再展开不会重新播放。</p>
+<p>Assets、中央编辑区和 Agent 的滚动条与 Projects、Recents 使用同一套细蓝色样式。</p>
+<p>Docs 使用导航栏右侧的完整内容区域，不与固定导航重叠；内嵌文档沿用全局视频背景。 每次进入 Docs 默认打开 PRD；搜索框位于文档区域顶部，文档目录位于搜索框下方和阅读区 左侧，默认宽度继承展开状态的导航宽度，可独立拖拽调整，也可收起为图标栏。</p>
+<p>Final Cut 页面提供视觉评估模型和指标选择。Review 只在导出的成片中运行， 不会用故事板完整性或 Prompt 词数冒充视觉质量。工作区所有文本的最小字号不低于按钮字号。 导航与 Assets 图标的激活态采用描边/填充反转：未激活为透明填充加蓝色描边，激活后为蓝色填充加透明描边。</p>
+<p>导航、Projects、Recents、目录和对话 item 使用统一字号。Projects、Recents 及其对话 item 不显示图标；日期、数量和空状态提示不显示。</p>
+<ul>
+<li>首页与对话页历史列表使用细蓝色滚动条，轨道透明。</li>
+</ul>
+<p>镜头画布包含：</p>
+<ul>
+<li>Prompt 中英文版本。</li>
+<li>生成模式。</li>
+<li>宽高比。</li>
+<li>时长。</li>
+<li>Provider 模型参数。</li>
+<li>积分估算。</li>
+<li>生成与错误提示。</li>
+<li>图片、视频和音频引用素材上传。</li>
+<li>成片导出、交付版本下载、封面与分享链接。</li>
+</ul>
+<h3 id="15-3-前端状态">15.3 前端状态</h3>
+<ul>
+<li>页面使用 React <code>useState</code>、<code>useEffect</code>、页面级 <code>fetch</code> 和定时轮询。</li>
+<li>Agent 消息使用普通 JSON 请求；流式输出使用前端分段动画呈现。</li>
+<li>项目事件使用轮询。</li>
+<li>不将 Provider 凭据、Access Key 或敏感任务内容写入 localStorage。</li>
+<li>私有媒体通过受鉴权的内容路由读取，分享内容通过随机 Token 读取。</li>
+</ul>
+<h2 id="16-国际化策略">16. 国际化策略</h2>
+<p>产品使用 next-intl 路由、消息资源和后端 <code>locale</code> 字段管理 <code>en</code> 与 <code>zh-CN</code>。文档提供两套同构内容。</p>
+<p>Agent 输出支持三种 Prompt 模式：</p>
+<ul>
+<li>中文说明 + 英文模型 Prompt。</li>
+<li>全中文。</li>
+<li>中英双语对照。</li>
+</ul>
+<p>后端 API 使用稳定错误码；用户可读文案由前端翻译资源提供。用户语言偏好 仍可通过 <code>PATCH /auth/me</code> 保存。</p>
+<h2 id="17-安全与隐私">17. 安全与隐私</h2>
+<ul>
+<li>所有项目、镜头和任务接口均校验用户所有权。</li>
+<li>会话 Cookie 使用 HttpOnly 与 SameSite=Lax；生产环境必须启用 Secure。</li>
+<li>Pippit CLI 登录文件放在服务账号可访问但受严格权限保护的位置。</li>
+<li><code>VIDEOAGENT_PIPPIT_ACCESS_KEY</code> 只保存在秘密管理系统或服务环境变量中。</li>
+<li>不使用 Agent 生成的内容拼接 Shell 命令。</li>
+<li>日志不记录密码、Cookie、Token、Authorization Header。</li>
+<li>Cookie 写接口校验 <code>Origin</code> 与 <code>Sec-Fetch-Site</code>，拒绝跨站提交。</li>
+<li>认证、生成和上传分别执行分钟级限流；分布式部署需将计数迁移到 Redis。</li>
+<li>上传同时校验声明的 MIME、文件签名和大小。</li>
+<li>分享链接只保存 Token 哈希，并支持过期、撤销和访问计数。</li>
+<li>项目协作邀请与素材分享使用独立 Token；接受邀请后写入 ProjectCollaborator，</li>
+<p>服务端按 view/edit 权限限制读取和修改，邮箱邀请同时校验当前登录邮箱。</p>
+<li>管理接口使用环境变量邮箱白名单授权，普通用户访问返回 <code>403</code>。</li>
+<li>停用账号会立即删除其全部 Session。</li>
+<li>生成开关在 Provider 估算和提交前检查，暂停时不产生外部费用。</li>
+</ul>
+<h2 id="18-可靠性设计">18. 可靠性设计</h2>
+<ul>
+<li>数据库任务状态为业务事实来源。</li>
+<li>Celery 负责 Provider 轮询，并对未结束任务按配置重试。</li>
+<li>生成提交使用数据库幂等键；查询失败可以重试，计费提交禁止盲目重发。</li>
+<li>前端轮询 <code>GET /jobs/{id}</code>，数据库是状态事实来源。</li>
+<li>Provider 子进程有超时，超时后终止且不自动重提。</li>
+</ul>
+<h2 id="19-可观测性">19. 可观测性</h2>
+<p>后端使用 structlog 记录请求与任务日志。核心字段包括 <code>request_id</code>、 <code>user_id</code>、<code>project_id</code>、<code>job_id</code>、<code>provider</code>、<code>duration_ms</code> 和 <code>error_code</code>。</p>
+<h2 id="20-测试策略">20. 测试策略</h2>
+<p>测试以测试驱动开发为主要工作方式。详细测试范围、测试用例、覆盖目标和质量门禁见 <code>docs/tech/test-plan.md</code>。</p>
+<p>整体原则：</p>
+<ul>
+<li>每个业务能力先编写失败测试，再实现最小代码，最后重构。</li>
+<li>CI 仅使用 Mock Provider，不执行真实付费生成。</li>
+<li>单元测试不依赖 PostgreSQL、Redis、MinIO 或 Pippit 网络。</li>
+<li>集成测试使用可重复、可清理的真实基础设施。</li>
+<li>Pippit 状态和余额只读 Smoke Test 使用受控服务账户。</li>
+<li>真实生成测试必须人工触发并显式限制次数和积分预算。</li>
+</ul>
+<h2 id="21-配置项">21. 配置项</h2>
+<p>后端使用 <code>VIDEOAGENT_</code> 前缀的环境变量：</p>
+<pre><code class="language-text">VIDEOAGENT_DATABASE_URL
+VIDEOAGENT_SESSION_SECRET
+VIDEOAGENT_TOKEN_ENCRYPTION_KEY
+VIDEOAGENT_VIDEO_PROVIDER
+VIDEOAGENT_PIPPIT_CLI_COMMAND
+VIDEOAGENT_PIPPIT_ACCESS_KEY
+VIDEOAGENT_PIPPIT_VIDEO_MODEL
+VIDEOAGENT_PIPPIT_VIDEO_RESOLUTION
+VIDEOAGENT_CELERY_ENABLED
+VIDEOAGENT_CELERY_BROKER_URL
+VIDEOAGENT_CELERY_RESULT_BACKEND
+VIDEOAGENT_LLM_BASE_URL
+VIDEOAGENT_LLM_API_KEY
+VIDEOAGENT_LLM_MODEL
+VIDEOAGENT_LLM_TIMEOUT_SECONDS
+VIDEOAGENT_MEDIA_DIR
+VIDEOAGENT_MAX_UPLOAD_BYTES
+VIDEOAGENT_FFMPEG_COMMAND
+VIDEOAGENT_FFPROBE_COMMAND
+VIDEOAGENT_STARTING_USER_CREDITS
+VIDEOAGENT_AUTH_RATE_LIMIT_PER_MINUTE
+VIDEOAGENT_GENERATION_RATE_LIMIT_PER_MINUTE
+VIDEOAGENT_UPLOAD_RATE_LIMIT_PER_MINUTE
+NEXT_PUBLIC_API_BASE_URL</code></pre>
+<p>所有敏感值通过环境变量或密钥管理服务提供，不提交到 Git。</p>
+<h2 id="22-部署设计">22. 部署设计</h2>
+<p>本地开发：</p>
+<pre><code class="language-text">Next.js :3000
+FastAPI :8000
+SQLite（默认）
+Pippit CLI 或 Kling 国内版 CLI
+Celery + Redis</code></pre>
+<p>Markdown 文档在构建时生成 HTML，并复制到 <code>public/docs</code>。</p>
+<p>部署流程：</p>
+<ol>
+<li>安装锁定依赖。</li>
+<li>执行 Ruff、mypy 和测试。</li>
+<li>构建前后端镜像。</li>
+<li>执行版本化数据库迁移。</li>
+<li>滚动更新 API。</li>
+<li>更新 Worker。</li>
+<li>检查健康和 Provider 状态。</li>
+</ol>
+<h2 id="23-验收标准">23. 验收标准</h2>
+<ol>
+<li>用户能够创建、修改、归档和删除自己的项目。</li>
+<li>Agent 能生成符合 Pydantic Schema 的多镜头故事板。</li>
+<li>用户可以在生成前查看并批准预计积分费用。</li>
+<li>刷新页面或重启服务后故事板和任务状态不会丢失。</li>
+<li>Pippit Access Key、CLI 登录文件和 Kling 凭据不出现在浏览器、日志或公开接口中。</li>
+<li>生成任务不会因自动重试造成重复扣费。</li>
+<li>制作进度条根据工作流和 Shot 完成状态实时轮询；视觉评估只作用于 Final Cut。</li>
+<li>Videos 的作者、喜欢数、发布入口和预览可用。</li>
+<li>Mock Provider、Pippit Fake CLI、Kling Provider 和 Wanx（MockTransport）契约测试全部通过。</li>
+<li>Playwright 使用 Mock Provider 完成注册、创作、上传、生成、导出、下载和分享。</li>
+<li>生成预扣积分，失败或取消时幂等退款。</li>
+<li>分享链接可撤销，私有资产不能由其他用户通过内容路由读取。</li>
+<li>管理员可管理账号、积分、邀请码和生成状态，所有变更写入审计日志。</li>
+</ol>
+<h2 id="24-主要风险">24. 主要风险</h2>
+<div class="table-wrap"><table><thead><tr>
+<th>风险</th>
+<th>应对措施</th>
+</tr></thead><tbody>
+<tr>
+<td>Pippit CLI 参数或输出变化</td>
+<td>命令契约测试、Provider 隔离、版本锁定</td>
+</tr>
+<tr>
+<td>生成提交超时导致不确定状态</td>
+<td>本地幂等键、任务对账、禁止盲目重试</td>
+</tr>
+<tr>
+<td>视频生成耗时长</td>
+<td>Celery、持久任务、超时与状态查询</td>
+</tr>
+<tr>
+<td>费用误用</td>
+<td>审批门、预算上限、积分流水</td>
+</tr>
+<tr>
+<td>Token 泄露</td>
+<td>服务端加密、日志脱敏、Cookie 安全</td>
+</tr>
+<tr>
+<td>前后端类型不一致</td>
+<td>OpenAPI 契约测试</td>
+</tr>
+<tr>
+<td>Celery 与 LangGraph 状态重复</td>
+<td>明确数据库事实来源和单向事件流</td>
+</tr>
+<tr>
+<td>中英文内容不同步</td>
+<td>统一翻译键、双语测试、Agent Locale 状态</td>
+</tr>
+</tbody></table></div></article>
+    </main>
+    <script src="../docs.js?v=34"></script>
+  </body>
+</html>

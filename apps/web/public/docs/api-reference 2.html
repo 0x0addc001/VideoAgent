@@ -1,0 +1,775 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="VideoAgent API" />
+    <title>API · VideoAgent</title>
+    <link rel="icon" href="../brand-mark.svg?v=13" type="image/svg+xml" />
+    <link rel="stylesheet" href="../docs.css?v=34" />
+  </head>
+  <body data-document="api-reference.html">
+    <main class="document-shell" id="document-shell">
+      <aside class="document-toc" id="document-toc">
+        <button
+          class="toc-toggle"
+          id="toc-toggle"
+          type="button"
+          aria-controls="toc-panel"
+          aria-expanded="true"
+          aria-label="Contents"
+        >
+          <span class="toc-toggle-icon" aria-hidden="true">☰</span>
+          <span class="toc-toggle-label">Contents</span>
+          <span class="toc-toggle-chevron" aria-hidden="true">‹</span>
+        </button>
+        <nav class="toc-panel" id="toc-panel" aria-label="Contents">
+          <p class="toc-kicker">CONTENTS</p>
+          <a class="toc-link toc-level-1" href="#videoagent-apis-document">VideoAgent APIs Document</a>
+<a class="toc-link toc-level-2" href="#authentication">Authentication</a>
+<a class="toc-link toc-level-3" href="#register">Register</a>
+<a class="toc-link toc-level-3" href="#registration-policy">Registration Policy</a>
+<a class="toc-link toc-level-3" href="#login">Login</a>
+<a class="toc-link toc-level-3" href="#current-user">Current User</a>
+<a class="toc-link toc-level-3" href="#update-locale">Update Locale</a>
+<a class="toc-link toc-level-3" href="#logout">Logout</a>
+<a class="toc-link toc-level-2" href="#health">Health</a>
+<a class="toc-link toc-level-2" href="#projects">Projects</a>
+<a class="toc-link toc-level-2" href="#storyboards">Storyboards</a>
+<a class="toc-link toc-level-3" href="#read-storyboard">Read Storyboard</a>
+<a class="toc-link toc-level-3" href="#replace-storyboard">Replace Storyboard</a>
+<a class="toc-link toc-level-3" href="#reorder-storyboard">Reorder Storyboard</a>
+<a class="toc-link toc-level-3" href="#save-storyboard-version">Save Storyboard Version</a>
+<a class="toc-link toc-level-2" href="#videoagent-conversation">VideoAgent Conversation</a>
+<a class="toc-link toc-level-3" href="#list-messages">List Messages</a>
+<a class="toc-link toc-level-3" href="#send-message">Send Message</a>
+<a class="toc-link toc-level-3" href="#observe-agent-activity">Observe Agent Activity</a>
+<a class="toc-link toc-level-3" href="#read-workflow">Read Workflow</a>
+<a class="toc-link toc-level-3" href="#submit-workflow-decision">Submit Workflow Decision</a>
+<a class="toc-link toc-level-2" href="#generation">Generation</a>
+<a class="toc-link toc-level-3" href="#estimate-cost">Estimate Cost</a>
+<a class="toc-link toc-level-3" href="#generate-shot">Generate Shot</a>
+<a class="toc-link toc-level-3" href="#character-image-generation">Character Image Generation</a>
+<a class="toc-link toc-level-3" href="#scene-editing-and-references">Scene Editing and References</a>
+<a class="toc-link toc-level-3" href="#job-status">Job Status</a>
+<a class="toc-link toc-level-2" href="#credits">Credits</a>
+<a class="toc-link toc-level-2" href="#skills">Skills</a>
+<a class="toc-link toc-level-2" href="#videos">Videos</a>
+<a class="toc-link toc-level-3" href="#production-progress">Production Progress</a>
+<a class="toc-link toc-level-3" href="#final-cut-visual-review">Final Cut Visual Review</a>
+<a class="toc-link toc-level-2" href="#assets-and-media">Assets and Media</a>
+<a class="toc-link toc-level-2" href="#administration">Administration</a>
+<a class="toc-link toc-level-2" href="#pippit-provider">Pippit Provider</a>
+<a class="toc-link toc-level-2" href="#kling-provider">Kling Provider</a>
+<a class="toc-link toc-level-2" href="#model-catalogue">Model Catalogue</a>
+<a class="toc-link toc-level-2" href="#wanx-provider">Wanx Provider</a>
+<a class="toc-link toc-level-2" href="#errors">Errors</a>
+        </nav>
+      </aside>
+      <article class="document"><h1 id="videoagent-apis-document">VideoAgent APIs Document</h1>
+<div class="table-wrap"><table><thead><tr>
+<th>Attribute</th>
+<th>Value</th>
+</tr></thead><tbody>
+<tr>
+<td>Document version</td>
+<td>v1.6</td>
+</tr>
+<tr>
+<td>Updated</td>
+<td>2026-11-06</td>
+</tr>
+<tr>
+<td>Base path</td>
+<td><code>/api/v1</code></td>
+</tr>
+<tr>
+<td>Authentication</td>
+<td>HttpOnly Session Cookie</td>
+</tr>
+<tr>
+<td>Request format</td>
+<td>JSON with <code>credentials: &quot;include&quot;</code></td>
+</tr>
+<tr>
+<td>API style</td>
+<td>REST with job polling</td>
+</tr>
+<tr>
+<td>Billable generation</td>
+<td>Explicit approval plus <code>Idempotency-Key</code></td>
+</tr>
+<tr>
+<td>Write protection</td>
+<td>Same-origin <code>Origin</code> / <code>Sec-Fetch-Site</code> validation</td>
+</tr>
+<tr>
+<td>User credits</td>
+<td>Internal per-user quota with an auditable ledger</td>
+</tr>
+<tr>
+<td>Administration</td>
+<td><code>VIDEOAGENT_ADMIN_EMAILS</code> allowlist</td>
+</tr>
+<tr>
+<td>OpenAPI</td>
+<td><code>/docs</code> and <code>/openapi.json</code></td>
+</tr>
+</tbody></table></div>
+<p>Base URL:</p>
+<pre><code class="language-text">http://localhost:8000/api/v1</code></pre>
+<p>Interactive OpenAPI documentation is available at:</p>
+<pre><code class="language-text">http://localhost:8000/docs
+http://localhost:8000/openapi.json</code></pre>
+<p>All endpoints require authentication except <code>/health</code>, <code>/auth/register</code>, <code>/auth/login</code>, <code>/auth/registration-policy</code>, and <code>/shares/{token}/content</code>. Browser clients must send the session cookie for authenticated endpoints.</p>
+<h2 id="authentication">Authentication</h2>
+<p>The API uses an HttpOnly session cookie named <code>videoagent_session</code>. Browser clients must send requests with credentials enabled.</p>
+<h3 id="register">Register</h3>
+<p><code>POST /auth/register</code></p>
+<pre><code class="language-json">{
+  &quot;email&quot;: &quot;creator@example.com&quot;,
+  &quot;password&quot;: &quot;at-least-eight-characters&quot;,
+  &quot;locale&quot;: &quot;zh-CN&quot;,
+  &quot;invite_code&quot;: &quot;optional-invite-code&quot;
+}</code></pre>
+<h3 id="registration-policy">Registration Policy</h3>
+<p><code>GET /auth/registration-policy</code></p>
+<p>Returns <code>open</code>, <code>invite</code>, or <code>closed</code>. Invite mode requires <code>invite_code</code>.</p>
+<h3 id="login">Login</h3>
+<p><code>POST /auth/login</code></p>
+<pre><code class="language-json">{
+  &quot;email&quot;: &quot;creator@example.com&quot;,
+  &quot;password&quot;: &quot;at-least-eight-characters&quot;
+}</code></pre>
+<h3 id="current-user">Current User</h3>
+<p><code>GET /auth/me</code></p>
+<p>Returns the authenticated user's ID, email, locale, and creation time.</p>
+<h3 id="update-locale">Update Locale</h3>
+<p><code>PATCH /auth/me</code></p>
+<pre><code class="language-json">{
+  &quot;locale&quot;: &quot;en&quot;
+}</code></pre>
+<h3 id="logout">Logout</h3>
+<p><code>POST /auth/logout</code></p>
+<p>Revokes the current session and removes the session cookie.</p>
+<h2 id="health">Health</h2>
+<p><code>GET /health</code></p>
+<p>Returns API status and database dependency health. A database failure returns <code>503</code> with <code>status: &quot;degraded&quot;</code>.</p>
+<h2 id="projects">Projects</h2>
+<p>All project endpoints require authentication and are scoped to the current user. Another user's project returns <code>404</code>.</p>
+<div class="table-wrap"><table><thead><tr>
+<th>Method</th>
+<th>Path</th>
+<th>Purpose</th>
+</tr></thead><tbody>
+<tr>
+<td><code>GET</code></td>
+<td><code>/projects</code></td>
+<td>List active projects</td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/projects</code></td>
+<td>Create a project</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/projects/{project_id}</code></td>
+<td>Read a project</td>
+</tr>
+<tr>
+<td><code>PATCH</code></td>
+<td><code>/projects/{project_id}</code></td>
+<td>Rename a project</td>
+</tr>
+<tr>
+<td><code>DELETE</code></td>
+<td><code>/projects/{project_id}</code></td>
+<td>Archive a project</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/workspace</code></td>
+<td>List project folders and all recent conversations</td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/workspace/folders</code></td>
+<td>Create a project folder</td>
+</tr>
+<tr>
+<td><code>PATCH</code></td>
+<td><code>/workspace/folders/{folder_id}</code></td>
+<td>Rename a project folder</td>
+</tr>
+<tr>
+<td><code>DELETE</code></td>
+<td><code>/workspace/folders/{folder_id}</code></td>
+<td>Delete a folder without deleting conversations</td>
+</tr>
+<tr>
+<td><code>PUT</code></td>
+<td><code>/workspace/threads/{project_id}/folder</code></td>
+<td>File or unfile a conversation</td>
+</tr>
+</tbody></table></div>
+<p>Create request:</p>
+<pre><code class="language-json">{
+  &quot;title&quot;: &quot;Launch film&quot;,
+  &quot;brief&quot;: &quot;A ten-second cinematic product launch&quot;
+}</code></pre>
+<p>Rename request:</p>
+<pre><code class="language-json">{
+  &quot;title&quot;: &quot;Launch film — final&quot;
+}</code></pre>
+<h2 id="storyboards">Storyboards</h2>
+<h3 id="read-storyboard">Read Storyboard</h3>
+<p><code>GET /projects/{project_id}/storyboard</code></p>
+<h3 id="replace-storyboard">Replace Storyboard</h3>
+<p><code>PUT /projects/{project_id}/storyboard</code></p>
+<pre><code class="language-json">{
+  &quot;characters&quot;: [
+    {
+      &quot;name&quot;: &quot;Mara&quot;,
+      &quot;description&quot;: &quot;A reserved photographer in her early thirties.&quot;,
+      &quot;prompt_en&quot;: &quot;Editorial portrait with stable identity and natural skin texture&quot;,
+      &quot;prompt_zh&quot;: &quot;稳定身份与自然肤质的角色定妆照&quot;
+    }
+  ],
+  &quot;scenes&quot;: [
+    {
+      &quot;name&quot;: &quot;Studio&quot;,
+      &quot;location&quot;: &quot;Downtown loft&quot;,
+      &quot;description&quot;: &quot;A warm production loft with large windows.&quot;,
+      &quot;prompt_en&quot;: &quot;Cinematic production loft with warm daylight&quot;,
+      &quot;prompt_zh&quot;: &quot;暖日光下的电影感制作空间&quot;
+    }
+  ],
+  &quot;shots&quot;: [
+    {
+      &quot;description&quot;: &quot;Opening product reveal&quot;,
+      &quot;prompt_en&quot;: &quot;Cinematic product reveal with warm rim light&quot;,
+      &quot;prompt_zh&quot;: &quot;暖色轮廓光下的电影感产品亮相&quot;,
+      &quot;duration_seconds&quot;: 5,
+      &quot;aspect_ratio&quot;: &quot;16:9&quot;,
+      &quot;generation_mode&quot;: &quot;text_to_video&quot;
+    }
+  ]
+}</code></pre>
+<h3 id="reorder-storyboard">Reorder Storyboard</h3>
+<p><code>PATCH /projects/{project_id}/storyboard/order</code></p>
+<p>The request must contain every current Shot exactly once. Reordering preserves Shot IDs, generated assets, generation history, and project continuity.</p>
+<pre><code class="language-json">{
+  &quot;shot_ids&quot;: [
+    &quot;00000000-0000-0000-0000-000000000002&quot;,
+    &quot;00000000-0000-0000-0000-000000000001&quot;
+  ]
+}</code></pre>
+<h3 id="save-storyboard-version">Save Storyboard Version</h3>
+<p><code>POST /projects/{project_id}/versions</code></p>
+<pre><code class="language-json">{
+  &quot;label&quot;: &quot;Director approved&quot;
+}</code></pre>
+<p><code>GET /projects/{project_id}/versions</code> lists immutable snapshot metadata. <code>POST /projects/{project_id}/versions/{version_id}/restore</code> restores the snapshot and returns the updated Storyboard. Snapshots include all Characters, Scenes, and Shots; they do not modify exported FinalCuts.</p>
+<h2 id="videoagent-conversation">VideoAgent Conversation</h2>
+<h3 id="list-messages">List Messages</h3>
+<p><code>GET /projects/{project_id}/messages</code></p>
+<h3 id="send-message">Send Message</h3>
+<p><code>POST /projects/{project_id}/messages</code></p>
+<pre><code class="language-json">{
+  &quot;content&quot;: &quot;Turn the brief into a three-shot launch film&quot;,
+  &quot;run_id&quot;: &quot;00000000-0000-0000-0000-000000000020&quot;
+}</code></pre>
+<p>The response includes the user message, VideoAgent reply, and updated storyboard as JSON. The response also includes the current approval stage.</p>
+<h3 id="observe-agent-activity">Observe Agent Activity</h3>
+<p><code>GET /projects/{project_id}/agent-activity/{run_id}</code></p>
+<p>Returns ordered activity events for the run:</p>
+<pre><code class="language-json">{
+  &quot;items&quot;: [
+    {
+      &quot;id&quot;: &quot;00000000-0000-0000-0000-000000000021&quot;,
+      &quot;run_id&quot;: &quot;00000000-0000-0000-0000-000000000020&quot;,
+      &quot;sequence&quot;: 1,
+      &quot;kind&quot;: &quot;context&quot;,
+      &quot;label&quot;: &quot;Assembled working context&quot;,
+      &quot;detail&quot;: &quot;locale=en · workflow=concept/awaiting_approval&quot;,
+      &quot;status&quot;: &quot;completed&quot;,
+      &quot;created_at&quot;: &quot;2026-11-05T08:00:00Z&quot;
+    }
+  ]
+}</code></pre>
+<p>Activity kinds are <code>context</code>, <code>memory</code>, <code>skill</code>, <code>planning</code>, <code>validation</code>, <code>state</code>, and <code>reply</code>. The workspace polls this endpoint while waiting so the trace reflects actual execution rather than decorative animation.</p>
+<h3 id="read-workflow">Read Workflow</h3>
+<p><code>GET /projects/{project_id}/workflow</code></p>
+<p>The workflow progresses through <code>concept</code>, <code>outline</code>, <code>script</code>, and <code>ready</code>. <code>concept</code> establishes the creative direction, <code>outline</code> defines episodes and shots, and <code>script</code> develops the scene-level production text. Generation is only enabled after the script is approved and the state becomes <code>ready</code>.</p>
+<h3 id="submit-workflow-decision">Submit Workflow Decision</h3>
+<p><code>POST /projects/{project_id}/workflow/decision</code></p>
+<pre><code class="language-json">{
+  &quot;choice&quot;: &quot;approve&quot;,
+  &quot;instruction&quot;: null,
+  &quot;run_id&quot;: &quot;00000000-0000-0000-0000-000000000020&quot;
+}</code></pre>
+<p><code>choice</code> is <code>approve</code>, <code>refine</code>, or <code>custom</code>. Refinements preserve the current stage. An approval advances one stage and creates the next refinement level.</p>
+<h2 id="generation">Generation</h2>
+<h3 id="estimate-cost">Estimate Cost</h3>
+<p><code>POST /shots/{shot_id}/estimate</code></p>
+<h3 id="generate-shot">Generate Shot</h3>
+<p><code>POST /shots/{shot_id}/generate</code></p>
+<p>Required header:</p>
+<pre><code class="language-text">Idempotency-Key: unique-request-id</code></pre>
+<p>Request:</p>
+<pre><code class="language-json">{
+  &quot;approved&quot;: true,
+  &quot;generation_mode&quot;: &quot;image_to_video&quot;,
+  &quot;reference_asset_id&quot;: &quot;00000000-0000-0000-0000-000000000010&quot;,
+  &quot;reference_asset_ids&quot;: [
+    &quot;00000000-0000-0000-0000-000000000010&quot;,
+    &quot;00000000-0000-0000-0000-000000000011&quot;
+  ],
+  &quot;provider&quot;: &quot;kling&quot;,
+  &quot;model&quot;: &quot;kling-video-v4_0&quot;,
+  &quot;resolution&quot;: &quot;1080p&quot;,
+  &quot;audio_enabled&quot;: true,
+  &quot;task_type&quot;: &quot;reference&quot;
+}</code></pre>
+<p><code>generation_mode</code> is <code>text_to_video</code> or <code>image_to_video</code>. Image-to-video requires a project-owned image asset that belongs to the current user. Estimation and generation return <code>409 VISION_OBJECTS_REQUIRED</code> until the storyboard contains at least one Character and one Scene. <code>provider</code> and <code>model</code> are optional per-task overrides. Omit both to use the project default. Changing the override invalidates the previous estimate. <code>reference_asset_ids</code> accepts up to 15 ordered project image, video, or audio assets. Image-to-video also accepts the legacy <code>reference_asset_id</code> field. Providers that support multimodal references receive the ordered media set; <code>task_type</code> is <code>auto</code>, <code>reference</code>, <code>edit</code>, or <code>extend</code>.</p>
+<h3 id="character-image-generation">Character Image Generation</h3>
+<div class="table-wrap"><table><thead><tr>
+<th>Method</th>
+<th>Path</th>
+<th>Purpose</th>
+</tr></thead><tbody>
+<tr>
+<td><code>POST</code></td>
+<td><code>/characters/{character_id}/estimate</code></td>
+<td>Estimate character image credits</td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/characters/{character_id}/assets</code></td>
+<td>Upload a character image</td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/characters/{character_id}/generate</code></td>
+<td>Generate or edit a character image</td>
+</tr>
+</tbody></table></div>
+<p>Generation request:</p>
+<pre><code class="language-json">{
+  &quot;approved&quot;: true,
+  &quot;generation_mode&quot;: &quot;image_to_image&quot;,
+  &quot;reference_asset_id&quot;: &quot;00000000-0000-0000-0000-000000000010&quot;,
+  &quot;provider&quot;: &quot;kling&quot;,
+  &quot;model&quot;: &quot;kling-image-v3_0&quot;
+}</code></pre>
+<p><code>generation_mode</code> is <code>text_to_image</code> or <code>image_to_image</code>. A successful request returns an <code>AssetRead</code> whose content can be previewed and downloaded through <code>content_url</code>. The estimate endpoint accepts optional <code>provider</code> and <code>model</code> fields so the estimate follows the same image-model selection used by generation.</p>
+<h3 id="scene-editing-and-references">Scene Editing and References</h3>
+<p><code>PATCH /projects/{project_id}/storyboard/scenes/{scene_id}</code> updates name, location, description, or prompts. <code>POST /scenes/{scene_id}/assets</code> uploads a scene reference image. The returned asset filename is namespaced to the scene so the workspace can keep it under that Scene directory.</p>
+<p><code>POST /scenes/{scene_id}/estimate</code> and <code>POST /scenes/{scene_id}/generate</code> run scene text-to-image or image-to-image generation. The request accepts the same <code>provider</code> and <code>model</code> overrides as Character generation.</p>
+<h3 id="job-status">Job Status</h3>
+<p><code>GET /jobs/{job_id}</code></p>
+<p>Possible statuses include <code>submitted</code>, <code>queued</code>, <code>running</code>, <code>succeeded</code>, <code>failed</code>, and <code>cancelled</code>.</p>
+<p>Each successful generation reserves the estimated credits from the current user's VideoAgent balance. An immediate submission failure or a later failed or cancelled job returns the reservation through an idempotent refund entry.</p>
+<h2 id="credits">Credits</h2>
+<p><code>GET /credits</code></p>
+<p>Returns the authenticated user's internal VideoAgent quota. This balance is separate from the server-owned Provider account pool.</p>
+<pre><code class="language-json">{
+  &quot;provider&quot;: &quot;video_agent&quot;,
+  &quot;connected&quot;: true,
+  &quot;credits&quot;: 95
+}</code></pre>
+<h2 id="skills">Skills</h2>
+<div class="table-wrap"><table><thead><tr>
+<th>Method</th>
+<th>Path</th>
+<th>Purpose</th>
+</tr></thead><tbody>
+<tr>
+<td><code>GET</code></td>
+<td><code>/skills</code></td>
+<td>List public Skills and Skills owned by the current user</td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/skills</code></td>
+<td>Persist a structured Skill</td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/skills/optimize</code></td>
+<td>Convert a rough capability idea into a structured draft</td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/skills/engagement/query</code></td>
+<td>Read signals for up to 100 stable Skill keys</td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/skills/engagement/like</code></td>
+<td>Toggle a like for a stable Skill key</td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/skills/engagement/use</code></td>
+<td>Record one de-duplicated use signal</td>
+</tr>
+</tbody></table></div>
+<p>The optimizer returns a stable <code>skill_id</code>, title, description, detailed instructions, starter prompt, and input/output JSON schemas. List responses add <code>is_mine</code>, <code>likes</code>, <code>uses</code>, and <code>is_liked</code>. Engagement endpoints accept <code>{&quot;skill_key&quot;:&quot;&lt;user_id&gt;/&lt;skill_id&gt;&quot;}</code>, which allows bundled and published Skills to share one persistent signal store. Authors cannot like their own Skill; repeated requests from the same account do not inflate either counter.</p>
+<pre><code class="language-json">{
+  &quot;skill_key&quot;: &quot;video_agent/creator_vlog&quot;
+}</code></pre>
+<p><code>POST /skills/engagement/query</code> accepts <code>{&quot;skill_keys&quot;:[&quot;&lt;user_id&gt;/&lt;skill_id&gt;&quot;]}</code> and returns a keyed <code>items</code> object. This lets the client hydrate engagement for built-in Skills that are not rows in the user Skill table.</p>
+<pre><code class="language-json">{
+  &quot;idea&quot;: &quot;Turn product stills into premium campaign videos&quot;,
+  &quot;title&quot;: &quot;Editorial product film&quot;,
+  &quot;locale&quot;: &quot;en&quot;
+}</code></pre>
+<h2 id="videos">Videos</h2>
+<div class="table-wrap"><table><thead><tr>
+<th>Method</th>
+<th>Path</th>
+<th>Purpose</th>
+</tr></thead><tbody>
+<tr>
+<td><code>GET</code></td>
+<td><code>/hots</code></td>
+<td>List published community videos; <code>mine=true</code> filters to the current user</td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/hots</code></td>
+<td>Upload an MP4 and publish a community post</td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/hots/{post_id}/like</code></td>
+<td>Toggle the current user's like</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/hots/{post_id}/video</code></td>
+<td>Stream the public video</td>
+</tr>
+</tbody></table></div>
+<p><code>POST /hots</code> uses <code>multipart/form-data</code> with <code>file</code>, <code>title</code>, <code>prompt</code>, and <code>skill</code>. The uploaded video asset is public and appears in the authenticated author's Assets view. Videos responses include <code>is_liked</code>; one account contributes at most one like, and authors cannot like their own post.</p>
+<h3 id="production-progress">Production Progress</h3>
+<p><code>GET /projects/{project_id}/progress</code></p>
+<p>Returns the live production percentage used by the workspace progress bar. It tracks the workflow stage and completed Shots; it is readiness, not a visual quality score.</p>
+<h3 id="final-cut-visual-review">Final Cut Visual Review</h3>
+<p><code>GET /projects/{project_id}/visual-review/models</code></p>
+<p>Returns the configured visual evaluator models.</p>
+<p><code>POST /projects/{project_id}/visual-review</code></p>
+<pre><code class="language-json">{
+  &quot;asset_id&quot;: &quot;00000000-0000-0000-0000-000000000030&quot;,
+  &quot;model&quot;: &quot;vision-model&quot;,
+  &quot;metrics&quot;: [
+    &quot;character_consistency&quot;,
+    &quot;style_consistency&quot;,
+    &quot;prompt_alignment&quot;,
+    &quot;temporal_stability&quot;
+  ]
+}</code></pre>
+<p>The endpoint accepts only an exported Final Cut asset, extracts representative frames, and sends them to the selected configured vision model. It returns paper-style or trained-model consistency metrics with evidence. When no evaluator is configured, the API returns <code>503 VISUAL_REVIEW_UNAVAILABLE</code> instead of fabricating scores.</p>
+<h2 id="assets-and-media">Assets and Media</h2>
+<p>Media endpoints are scoped to the authenticated user. Unsupported content types, invalid file signatures, and files above the configured size limit are rejected before an Asset record is created.</p>
+<div class="table-wrap"><table><thead><tr>
+<th>Method</th>
+<th>Path</th>
+<th>Purpose</th>
+</tr></thead><tbody>
+<tr>
+<td><code>GET</code></td>
+<td><code>/assets</code></td>
+<td>List the current user's assets</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/projects/{project_id}/assets</code></td>
+<td>List assets for one owned project</td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/projects/{project_id}/assets</code></td>
+<td>Upload image, video, or audio media</td>
+</tr>
+<tr>
+<td><code>PATCH</code></td>
+<td><code>/assets/{asset_id}</code></td>
+<td>Rename an owned asset</td>
+</tr>
+<tr>
+<td><code>DELETE</code></td>
+<td><code>/assets/{asset_id}</code></td>
+<td>Soft-delete an owned asset</td>
+</tr>
+<tr>
+<td><code>GET/PUT</code></td>
+<td><code>/projects/{project_id}/asset-selections</code></td>
+<td>Read or update final asset choices</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/assets/{asset_id}/content</code></td>
+<td>Download or preview a private asset</td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/projects/{project_id}/exports</code></td>
+<td>Compose and export the current film</td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/assets/{asset_id}/share</code></td>
+<td>Create a time-limited share link</td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/hots/from-asset/{asset_id}</code></td>
+<td>Publish an existing exported final cut</td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/projects/{project_id}/collaborations</code></td>
+<td>Create a project collaboration link</td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/collaborations/{token}/accept</code></td>
+<td>Accept an invite and join the project</td>
+</tr>
+<tr>
+<td><code>DELETE</code></td>
+<td><code>/shares/{share_id}</code></td>
+<td>Revoke a share link</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/shares/{token}/content</code></td>
+<td>Read a valid shared asset without a session</td>
+</tr>
+</tbody></table></div>
+<p>Upload request:</p>
+<pre><code class="language-text">POST /projects/{project_id}/assets
+Content-Type: multipart/form-data
+file=&lt;image, video, or audio&gt;</code></pre>
+<p>Project uploads accept an optional <code>shot_id</code> form field. The returned asset UUID is the stable ID used in prompts as <code>@&lt;asset-id&gt;</code>.</p>
+<p>Export request:</p>
+<pre><code class="language-json">{
+  &quot;aspect_ratios&quot;: [&quot;21:9&quot;, &quot;16:9&quot;, &quot;9:16&quot;, &quot;1:1&quot;],
+  &quot;soundtrack_asset_id&quot;: null,
+  &quot;captions&quot;: &quot;A generated product story&quot;,
+  &quot;permission&quot;: &quot;private&quot;
+}</code></pre>
+<p>The export response contains delivery Assets and a generated cover. Export requires every storyboard Shot to have a generated result. The current implementation composes those generated shots with FFmpeg, normalizes each delivery ratio, applies a short crossfade between shots, and optionally includes captions and an uploaded soundtrack. One request may return up to four delivery variants; each non-empty caption line is timed evenly across the assembled cut.</p>
+<p>Share request:</p>
+<pre><code class="language-json">{
+  &quot;expires_in_hours&quot;: 24
+}</code></pre>
+<p>Share tokens are random, stored as hashes, expire after the requested period, and can be revoked. Access increments an audit counter.</p>
+<p>Collaboration request:</p>
+<pre><code class="language-json">{
+  &quot;permission&quot;: &quot;edit&quot;,
+  &quot;collaborator_email&quot;: &quot;editor@example.com&quot;,
+  &quot;expires_in_hours&quot;: 168
+}</code></pre>
+<p>Collaboration links are distinct from asset-share links. They grant project membership after authenticated acceptance and enforce <code>view</code> or <code>edit</code> permission on project endpoints.</p>
+<h2 id="administration">Administration</h2>
+<p>Administration endpoints require an authenticated account whose email appears in <code>VIDEOAGENT_ADMIN_EMAILS</code>. Other users receive <code>403 ADMIN_ACCESS_REQUIRED</code>.</p>
+<div class="table-wrap"><table><thead><tr>
+<th>Method</th>
+<th>Path</th>
+<th>Purpose</th>
+</tr></thead><tbody>
+<tr>
+<td><code>GET</code></td>
+<td><code>/admin/me</code></td>
+<td>Confirm administration access</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/admin/overview</code></td>
+<td>Counts and launch-state summary</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/admin/users</code></td>
+<td>Search users and read credits</td>
+</tr>
+<tr>
+<td><code>PATCH</code></td>
+<td><code>/admin/users/{id}</code></td>
+<td>Enable or disable an account</td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/admin/users/{id}/credits</code></td>
+<td>Add or remove credits</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/admin/jobs</code></td>
+<td>Inspect generation jobs</td>
+</tr>
+<tr>
+<td><code>POST</code></td>
+<td><code>/admin/jobs/{id}/refund</code></td>
+<td>Refund a failed or uncertain hold</td>
+</tr>
+<tr>
+<td><code>GET/PATCH</code></td>
+<td><code>/admin/settings</code></td>
+<td>Read or update generation and registration</td>
+</tr>
+<tr>
+<td><code>GET/POST</code></td>
+<td><code>/admin/invites</code></td>
+<td>List or create invite codes</td>
+</tr>
+<tr>
+<td><code>DELETE</code></td>
+<td><code>/admin/invites/{id}</code></td>
+<td>Revoke an invite code</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/admin/audit</code></td>
+<td>Read administrative audit entries</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/admin/provider</code></td>
+<td>Read the active Provider connection state</td>
+</tr>
+</tbody></table></div>
+<p>Settings update:</p>
+<pre><code class="language-json">{
+  &quot;generation_enabled&quot;: false,
+  &quot;registration_mode&quot;: &quot;invite&quot;
+}</code></pre>
+<p>When generation is disabled, estimate and submit endpoints return <code>503 GENERATION_DISABLED</code>. Disabling an account revokes its Sessions immediately.</p>
+<h2 id="pippit-provider">Pippit Provider</h2>
+<div class="table-wrap"><table><thead><tr>
+<th>Method</th>
+<th>Path</th>
+<th>Purpose</th>
+</tr></thead><tbody>
+<tr>
+<td><code>GET</code></td>
+<td><code>/providers/pippit</code></td>
+<td>Read server-owned Pippit account status</td>
+</tr>
+<tr>
+<td><code>GET</code></td>
+<td><code>/providers/pippit/credits</code></td>
+<td>Read the active Pippit credit balance</td>
+</tr>
+</tbody></table></div>
+<p>Pippit authorization is server-owned. The API invokes the installed <code>pippit-tool-cli</code> binary; browser clients never receive access keys or CLI session files. Provider billing draws from the configured server account, while product users consume independent VideoAgent balances through <code>/credits</code>. Operators authorize the CLI on the API host before enabling live generation.</p>
+<p><code>GET /providers/pippit</code> response:</p>
+<pre><code class="language-json">{
+  &quot;provider&quot;: &quot;pippit&quot;,
+  &quot;connected&quot;: true,
+  &quot;scope&quot;: &quot;server&quot;
+}</code></pre>
+<p><code>GET /providers/pippit/credits</code> response:</p>
+<pre><code class="language-json">{
+  &quot;provider&quot;: &quot;pippit&quot;,
+  &quot;connected&quot;: true,
+  &quot;credits&quot;: 42
+}</code></pre>
+<p>If the server CLI is not logged in, the credits endpoint returns <code>connected: false</code> and <code>credits: null</code>. A missing binary returns <code>503</code>; an upstream CLI failure returns <code>502</code>.</p>
+<h2 id="kling-provider">Kling Provider</h2>
+<p>VideoAgent uses the server-owned China-region <code>@klingai/cli-cn</code> package and the <code>https://klingai.com/mcp</code> endpoint. Kling tokens never reach the browser. <code>VIDEOAGENT_KLING_EXPECTED_USER_ID</code> pins the authorized domestic account. Operators can use <code>kling who_am_i</code> and <code>kling account</code> for read-only identity and credit checks.</p>
+<h2 id="model-catalogue">Model Catalogue</h2>
+<div class="table-wrap"><table><thead><tr>
+<th>Method</th>
+<th>Path</th>
+<th>Purpose</th>
+</tr></thead><tbody>
+<tr>
+<td><code>GET</code></td>
+<td><code>/providers/models</code></td>
+<td>Public list of selectable video and image models</td>
+</tr>
+</tbody></table></div>
+<p>Each item carries <code>provider</code>, <code>model</code>, <code>label</code>, <code>display</code>, and <code>kind</code> (<code>video</code> or <code>image</code>). The catalogue is the single source of truth for the workspace pickers and for resolving <code>Provider/Label</code> brief tags; operators extend it with <code>VIDEOAGENT_EXTRA_MODELS</code> and hide entries with <code>VIDEOAGENT_DISABLED_MODELS</code>.</p>
+<pre><code class="language-json">{
+  &quot;items&quot;: [
+    {
+      &quot;provider&quot;: &quot;wanx&quot;,
+      &quot;model&quot;: &quot;wan2.6-t2v&quot;,
+      &quot;label&quot;: &quot;Wan 2.6&quot;,
+      &quot;display&quot;: &quot;Wanx/Wan 2.6&quot;,
+      &quot;kind&quot;: &quot;video&quot;
+    }
+  ]
+}</code></pre>
+<h2 id="wanx-provider">Wanx Provider</h2>
+<p>Wanx runs over Alibaba Cloud Model Studio (DashScope) instead of a local CLI. The server owns the key and clients only see <code>provider: &quot;wanx&quot;</code>.</p>
+<pre><code class="language-env">VIDEOAGENT_VIDEO_PROVIDER=wanx
+VIDEOAGENT_WANX_API_KEY=sk-...
+VIDEOAGENT_WANX_BASE_URL=https://dashscope.aliyuncs.com
+VIDEOAGENT_WANX_MODEL=wan2.6-t2v</code></pre>
+<p>Setting <code>VIDEOAGENT_VIDEO_PROVIDER=wanx</code> without a key fails fast at startup with <code>WanxNotConfigured</code>. Job polling maps DashScope <code>PENDING</code>/<code>RUNNING</code> to <code>running</code>, <code>SUCCEEDED</code> to <code>succeeded</code>, and <code>FAILED</code>/<code>CANCELED</code>/<code>UNKNOWN</code> to <code>failed</code>; result URLs expire after 24 hours and are downloaded immediately. See <a href="models.html">docs/tech/models.md</a> for all providers.</p>
+<h2 id="errors">Errors</h2>
+<p>Errors use the following shape:</p>
+<pre><code class="language-json">{
+  &quot;error&quot;: {
+    &quot;code&quot;: &quot;PROJECT_NOT_FOUND&quot;,
+    &quot;message&quot;: &quot;The project was not found.&quot;,
+    &quot;details&quot;: {},
+    &quot;requestId&quot;: &quot;request-id&quot;
+  }
+}</code></pre>
+<p>Important status codes:</p>
+<div class="table-wrap"><table><thead><tr>
+<th>Status</th>
+<th>Meaning</th>
+</tr></thead><tbody>
+<tr>
+<td><code>401</code></td>
+<td>Authentication required or session expired</td>
+</tr>
+<tr>
+<td><code>402</code></td>
+<td>The user's VideoAgent credit balance is insufficient</td>
+</tr>
+<tr>
+<td><code>403</code></td>
+<td>Approval, administrator, registration, or invite policy denied</td>
+</tr>
+<tr>
+<td><code>404</code></td>
+<td>Resource not found or not owned by the current user</td>
+</tr>
+<tr>
+<td><code>409</code></td>
+<td>Configured provider is not active</td>
+</tr>
+<tr>
+<td><code>413</code></td>
+<td>Uploaded media exceeds the configured limit</td>
+</tr>
+<tr>
+<td><code>422</code></td>
+<td>Request validation failed</td>
+</tr>
+<tr>
+<td><code>429</code></td>
+<td>An auth, generation, or upload rate limit was exceeded</td>
+</tr>
+<tr>
+<td><code>502</code></td>
+<td>Upstream provider request failed</td>
+</tr>
+<tr>
+<td><code>503</code></td>
+<td>Provider CLI is unavailable or generation is paused</td>
+</tr>
+</tbody></table></div></article>
+    </main>
+    <script src="../docs.js?v=34"></script>
+  </body>
+</html>

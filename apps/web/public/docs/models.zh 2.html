@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="VideoAgent Model" />
+    <title>Model · VideoAgent</title>
+    <link rel="icon" href="../brand-mark.svg?v=13" type="image/svg+xml" />
+    <link rel="stylesheet" href="../docs.css?v=34" />
+  </head>
+  <body data-document="models.zh.html">
+    <main class="document-shell" id="document-shell">
+      <aside class="document-toc" id="document-toc">
+        <button
+          class="toc-toggle"
+          id="toc-toggle"
+          type="button"
+          aria-controls="toc-panel"
+          aria-expanded="true"
+          aria-label="目录"
+        >
+          <span class="toc-toggle-icon" aria-hidden="true">☰</span>
+          <span class="toc-toggle-label">目录</span>
+          <span class="toc-toggle-chevron" aria-hidden="true">‹</span>
+        </button>
+        <nav class="toc-panel" id="toc-panel" aria-label="目录">
+          <p class="toc-kicker">目录</p>
+          <a class="toc-link toc-level-1" href="#videoagent-模型文档">VideoAgent 模型文档</a>
+<a class="toc-link toc-level-2" href="#1-总览">1. 总览</a>
+<a class="toc-link toc-level-2" href="#2-选择与解析顺序">2. 选择与解析顺序</a>
+<a class="toc-link toc-level-3" href="#2-1-模型目录与前端选择">2.1 模型目录与前端选择</a>
+<a class="toc-link toc-level-3" href="#2-2-自动推荐-auto">2.2 自动推荐（Auto）</a>
+<a class="toc-link toc-level-3" href="#2-3-模型发现">2.3 模型发现</a>
+<a class="toc-link toc-level-3" href="#2-4-内部计价">2.4 内部计价</a>
+<a class="toc-link toc-level-2" href="#3-mock-provider">3. Mock Provider</a>
+<a class="toc-link toc-level-2" href="#4-pippit-provider">4. Pippit Provider</a>
+<a class="toc-link toc-level-2" href="#5-kling-provider">5. Kling Provider</a>
+<a class="toc-link toc-level-3" href="#5-1-连接-mcp-oauth">5.1 连接 MCP（OAuth）</a>
+<a class="toc-link toc-level-2" href="#6-wanx-provider-阿里云百炼-通义万相">6. Wanx Provider（阿里云百炼 / 通义万相）</a>
+<a class="toc-link toc-level-2" href="#7-规划器与视觉评审-llm-provider">7. 规划器与视觉评审（LLM Provider）</a>
+<a class="toc-link toc-level-2" href="#8-媒体存储">8. 媒体存储</a>
+<a class="toc-link toc-level-3" href="#8-1-创建-bucket-与-ram-子账号">8.1 创建 Bucket 与 RAM 子账号</a>
+<a class="toc-link toc-level-2" href="#9-新增一个-provider">9. 新增一个 Provider</a>
+<a class="toc-link toc-level-2" href="#10-已知限制">10. 已知限制</a>
+        </nav>
+      </aside>
+      <article class="document"><h1 id="videoagent-模型文档">VideoAgent 模型文档</h1>
+<div class="table-wrap"><table><thead><tr>
+<th>属性</th>
+<th>内容</th>
+</tr></thead><tbody>
+<tr>
+<td>文档版本</td>
+<td>v1.0</td>
+</tr>
+<tr>
+<td>更新日期</td>
+<td>2026-11-21</td>
+</tr>
+<tr>
+<td>范围</td>
+<td>视频生成 Provider、规划器与视觉评审、媒体存储、配置与排查</td>
+</tr>
+</tbody></table></div>
+<p>本文件是 Provider 相关内容的唯一入口：视频生成、LLM、视觉评审和媒体存储都在这里说明， 不再分散到各文档。</p>
+<h2 id="1-总览">1. 总览</h2>
+<div class="table-wrap"><table><thead><tr>
+<th>Provider</th>
+<th>接入方式</th>
+<th>能力</th>
+<th>鉴权</th>
+<th>配置前缀</th>
+</tr></thead><tbody>
+<tr>
+<td><code>mock</code></td>
+<td>进程内</td>
+<td>文生视频、图生视频（本地样例素材）</td>
+<td>无</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>pippit</code></td>
+<td>CLI 子进程</td>
+<td>文生/图生视频、任务查询、积分余额</td>
+<td>服务端 CLI 登录</td>
+<td><code>VIDEOAGENT_PIPPIT_*</code></td>
+</tr>
+<tr>
+<td><code>kling</code></td>
+<td>CLI 或 MCP</td>
+<td>文生/图生视频、动作控制、多模态参考</td>
+<td>国内版 CLI OAuth 或用户 MCP Token</td>
+<td><code>VIDEOAGENT_KLING_*</code></td>
+</tr>
+<tr>
+<td><code>wanx</code></td>
+<td>HTTP（DashScope）</td>
+<td>文生/图生视频、多镜头叙事</td>
+<td>服务端 API Key</td>
+<td><code>VIDEOAGENT_WANX_*</code></td>
+</tr>
+</tbody></table></div>
+<p>规划器与视觉评审走 OpenAI 兼容协议（DeepSeek、通义千问等），媒体存储有 <code>local</code> 与 <code>oss</code> 两种后端。所有凭据只来自环境变量或 <code>.env</code>，不进入代码和仓库。</p>
+<h2 id="2-选择与解析顺序">2. 选择与解析顺序</h2>
+<ol>
+<li><code>VIDEOAGENT_VIDEO_PROVIDER</code> 决定默认 Provider（<code>mock</code> / <code>pippit</code> / <code>kling</code> / <code>wanx</code>）。</li>
+<li>项目 Brief 中的 <code>Provider/模型</code> 标签（如 <code>Wanx/Wan 2.6</code>）优先于默认值。</li>
+<li>前端在估算或生成时显式提交的 <code>provider</code> 再次覆盖。</li>
+<li><code>mock</code> 模式直接返回 Mock Provider，不访问任何外部服务。</li>
+<li><code>auto</code> 模式下，Kling 未连接且允许降级时回退到 Mock，并如实告知用户。</li>
+</ol>
+<h3 id="2-1-模型目录与前端选择">2.1 模型目录与前端选择</h3>
+<p>模型不再写死在前端：<code>GET /api/v1/providers/models</code> 返回统一目录 （<code>provider</code> / <code>model</code> / <code>label</code> / <code>display</code> / <code>kind</code>），工作区的视频与图片选择器在挂载时拉取， 接口不可用时回退到打包时的目录。项目 Brief 里的 <code>Provider/Label</code> 标签也通过同一份目录解析。</p>
+<p>运营可以在不改代码的情况下调整目录：</p>
+<pre><code class="language-env"># 追加模型（JSON 数组，kind 为 video 或 image）
+VIDEOAGENT_EXTRA_MODELS=[{&quot;provider&quot;:&quot;wanx&quot;,&quot;model&quot;:&quot;wan2.2-t2v-plus&quot;,&quot;label&quot;:&quot;Wan 2.2 Plus&quot;}]
+# 隐藏默认模型（按 model id 或 &quot;Provider/Label&quot;）
+VIDEOAGENT_DISABLED_MODELS=[&quot;kling-video-v2_5&quot;]</code></pre>
+<p>静态落地页（GitHub Pages）没有 API，仍使用打包目录作为回退。</p>
+<h3 id="2-2-自动推荐-auto">2.2 自动推荐（Auto）</h3>
+<p>创作框的 Auto 不在项目创建时决定模型；到镜头阶段由用户填写选项，服务端按选项推荐：</p>
+<div class="table-wrap"><table><thead><tr>
+<th>输入</th>
+<th>说明</th>
+</tr></thead><tbody>
+<tr>
+<td><code>generation_mode</code></td>
+<td>文生视频 / 图生视频</td>
+</tr>
+<tr>
+<td><code>duration_seconds</code></td>
+<td>1–30 秒</td>
+</tr>
+<tr>
+<td><code>aspect_ratio</code></td>
+<td>16:9 / 21:9 / 9:16 / 1:1 等</td>
+</tr>
+<tr>
+<td><code>reference_image_count</code></td>
+<td>参考图数量</td>
+</tr>
+<tr>
+<td><code>audio_enabled</code></td>
+<td>是否需要音频</td>
+</tr>
+<tr>
+<td><code>preference</code></td>
+<td><code>budget</code> / <code>balanced</code> / <code>quality</code></td>
+</tr>
+</tbody></table></div>
+<p>路由先按能力硬过滤（模式、时长上限、原生比例、参考图槽位、音频、Provider 是否可用）， 再按偏好加权打分（预算、画质档位、参数贴合度），返回首选与候补：</p>
+<pre><code class="language-json">{
+  &quot;recommended&quot;: {
+    &quot;provider&quot;: &quot;wanx&quot;,
+    &quot;model&quot;: &quot;wan2.7-t2v&quot;,
+    &quot;display&quot;: &quot;Wanx/Wan 2.7&quot;,
+    &quot;estimated_credits&quot;: 5,
+    &quot;score&quot;: 66,
+    &quot;reasons&quot;: [&quot;ratio_native&quot;, &quot;duration_fits&quot;, &quot;cheapest&quot;]
+  },
+  &quot;alternatives&quot;: [],
+  &quot;applied&quot;: { &quot;duration_seconds&quot;: 5, &quot;aspect_ratio&quot;: &quot;9:16&quot;, &quot;preference&quot;: &quot;balanced&quot; }
+}</code></pre>
+<p>理由码：<code>ratio_native</code>、<code>duration_fits</code>、<code>references_supported</code>、<code>audio_supported</code>、 <code>cheapest</code>、<code>highest_quality</code>、<code>mock_provider</code>；前端按当前语言渲染。</p>
+<p>接口：<code>POST /api/v1/shots/{shot_id}/model-recommendation</code>。镜头页选择「自动推荐」后， 时长、比例、参考图或偏好变化会实时刷新推荐，估算与生成复用同一个 <code>provider/model</code>， 不会静默换模型。<code>GET /providers/models</code> 同时返回每个模型的 <code>modes</code>、<code>max_duration</code>、 <code>ratios</code>、<code>max_references</code>、<code>supports_audio</code>、<code>credits_per_second</code>、<code>quality_tier</code>。</p>
+<h3 id="2-3-模型发现">2.3 模型发现</h3>
+<p>目录有三个来源：</p>
+<ol>
+<li><strong>静态目录</strong>：准确的标签、能力与价格基线；</li>
+<li><strong>CLI 发现</strong>：启动时运行 <code>pippit-tool-cli model</code> 和 <code>kling --quiet who_am_i</code>，</li>
+<p>把 CLI 实际开放的模型（含新模型）并入目录，Pippit 的 draft 样片模型暂不纳入；</p>
+<li><strong>百炼发现</strong>：调用 OpenAI 兼容 <code>/models</code>（当前返回 191 个模型）补充<strong>图像模型</strong></li>
+<p>（如 <code>wan2.7-image</code>、<code>wan2.7-image-pro</code>）。<code>qwen-image-*</code>、<code>z-image-*</code> 走其他图像 接口，暂未接入。该接口<strong>不返回视频模型</strong>， 视频目录仍由本文件维护。发现结果缓存 10 分钟，任一来源失败都静默回退到已有目录；<code>GET /providers/models</code> 合并三部分，前端无需改代码即可看到新模型。可用 <code>VIDEOAGENT_CLI_MODEL_DISCOVERY_ENABLED=false</code> 关闭 CLI 发现。</p>
+</ol>
+<h3 id="2-4-内部计价">2.4 内部计价</h3>
+<p>目录里的 <code>credits_per_second</code> 是<strong>内部积分</strong>的分/秒单价：<code>estimate</code> 与自动推荐的 <code>estimated_credits</code> 都按它计算（例如 Kling 4.0 为 2 分/秒，5 秒估算 10 分；Seedance 2.5 为 1 分/秒）。未在目录中的模型回退为 1 分/秒。图片生成仍固定 2 分。</p>
+<p>注意：这只是用户侧配额，<strong>不是厂商实际计价</strong>——Pippit/Kling 各自的积分与百炼的按量费用 都没有折算进这张表，估算也不校验厂商余额。</p>
+<h2 id="3-mock-provider">3. Mock Provider</h2>
+<p>用于离线开发、单元测试和 Playwright E2E，不产生费用。</p>
+<ul>
+<li>配置：<code>VIDEOAGENT_VIDEO_PROVIDER=mock</code></li>
+<li>行为：提交返回 <code>mock-&lt;uuid&gt;</code>，轮询立即成功并指向仓库内置样例视频。</li>
+<li>限制：不验证真实 Provider 的时限、配额和错误码。</li>
+</ul>
+<h2 id="4-pippit-provider">4. Pippit Provider</h2>
+<p>服务端持有 Pippit CLI 的登录态，浏览器只拿到 VideoAgent 自己的会话。</p>
+<pre><code class="language-env">VIDEOAGENT_VIDEO_PROVIDER=pippit
+VIDEOAGENT_PIPPIT_CLI_COMMAND=pippit-tool-cli
+VIDEOAGENT_PIPPIT_VIDEO_MODEL=
+VIDEOAGENT_PIPPIT_VIDEO_RESOLUTION=
+VIDEOAGENT_PIPPIT_TIMEOUT_SECONDS=180
+VIDEOAGENT_PIPPIT_ACCESS_KEY=      # 仅 CI 使用，优先浏览器登录</code></pre>
+<ul>
+<li>提交：<code>generate-video</code>，携带提示词、时长、比例、模型与多模态参考文件。</li>
+<li>查询：<code>query-result --thread-id --run-id</code>，<code>task_id</code> 是这两个字段的 JSON 引用，可跨重启恢复。</li>
+<li>账号：<code>GET /providers/pippit</code> 读状态，<code>GET /providers/pippit/credits</code> 读余额。</li>
+<li>错误：CLI 缺失 → <code>503</code>；未登录 → <code>409</code>；上游失败 → <code>502</code>。</li>
+<li><strong>CLI 兼容（1.0.57+）</strong>：<code>query-result</code> 必须带 <code>--download-dir</code>，<code>generate-video</code> 必须显式</li>
+<p><code>--resolution</code>（默认补 720p）。结果优先使用 CLI 下载的 <code>output_path</code>（<code>download_url</code> 可能 返回 403）。<code>Seedance_2.5_draft</code> 的两阶段样片流程尚未接入，目录暂不提供该模型。</p>
+</ul>
+<h2 id="5-kling-provider">5. Kling Provider</h2>
+<p>两种后端，由 <code>VIDEOAGENT_KLING_BACKEND</code> 选择：</p>
+<pre><code class="language-env">VIDEOAGENT_KLING_BACKEND=cli          # cli | mcp
+VIDEOAGENT_KLING_CLI_COMMAND=kling
+VIDEOAGENT_KLING_CLI_TIMEOUT_SECONDS=180
+VIDEOAGENT_KLING_EXPECTED_USER_ID=    # 固定已授权的国内版账号</code></pre>
+<ul>
+<li><code>cli</code>：调用国内版 <code>@klingai/cli-cn</code>，适合开发机和单机部署。</li>
+<li><code>mcp</code>：用当前用户的 OAuth Token 连接 <code>https://klingai.com/mcp</code>，Token 由</li>
+<p><code>provider_credentials</code> 加密存储，不落浏览器。</p>
+<li>未连接且不可降级时返回 <code>409 KLING_NOT_CONNECTED</code>。</li>
+<li>可用 <code>kling who_am_i</code> 与 <code>kling account</code> 做只读核对。</li>
+</ul>
+<h3 id="5-1-连接-mcp-oauth">5.1 连接 MCP（OAuth）</h3>
+<p>MCP 后端使用<strong>当前用户</strong>的加密 token，不是服务端共享凭据：</p>
+<ol>
+<li><code>GET /api/v1/providers/kling/connect</code>：动态注册客户端（或使用</li>
+<p><code>VIDEOAGENT_KLING_OAUTH_CLIENT_ID</code>）、生成 PKCE、写入 10 分钟有效的一次性 <code>oauth_flows</code>，返回 <code>authorization_url</code>。</p>
+<li>浏览器打开该地址完成可灵授权，回调 <code>GET /api/v1/providers/kling/callback?code&amp;state</code>：</li>
+<p>校验 state/过期、交换 token、加密写入 <code>provider_connections</code>，然后 303 回到前端。</p>
+<li><code>GET /api/v1/providers/kling</code> 查看连接状态，<code>DELETE</code> 断开连接。</li>
+<li>管理后台 Runtime 卡片的「Connect Kling account」按钮已接同一流程。</li>
+</ol>
+<p>state 一次性使用；过期、重放或 provider 不匹配都会返回 400。</p>
+<h2 id="6-wanx-provider-阿里云百炼-通义万相">6. Wanx Provider（阿里云百炼 / 通义万相）</h2>
+<p>纯 HTTP，异步任务：提交拿 <code>task_id</code>，轮询取 <code>video_url</code>。</p>
+<pre><code class="language-env">VIDEOAGENT_VIDEO_PROVIDER=wanx
+VIDEOAGENT_WANX_API_KEY=sk-...
+VIDEOAGENT_WANX_BASE_URL=https://dashscope.aliyuncs.com
+VIDEOAGENT_WANX_MODEL=wan2.6-t2v
+VIDEOAGENT_WANX_TIMEOUT_SECONDS=300</code></pre>
+<ul>
+<li><strong>地域必须一致</strong>：API Key、Endpoint、模型跨地域会失败；业务空间专属域名形如</li>
+<p><code>https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com</code>。</p>
+<li><strong>参数收敛</strong>：时长夹到 2–15 秒；比例只接受 16:9 / 9:16 / 1:1 / 4:3 / 3:4，项目的 21:9</li>
+<p>回退为 16:9。</p>
+<li><strong>图生视频</strong>：公网图片 URL 原样传递；本地参考图编码为 base64 data URI，超大图建议先传</li>
+<p>OSS 再传 URL。</p>
+<li><strong>结果 24 小时失效</strong>：<code>materialize_generation_result</code> 立即下载并转存到媒体存储。</li>
+<li><strong>模型别名</strong>：<code>WANX_MODEL_ALIASES</code> 把 <code>Wanx/Wan 2.6</code>、<code>Wanx/Wan 3.0 Prime</code> 等标签映射到</li>
+<p>模型 ID。</p>
+<li>单测使用 <code>httpx.MockTransport</code>，覆盖提交、状态映射、错误码和本地图片编码。</li>
+</ul>
+<p>图像模型分两套接口：<code>wan2.7-image</code> / <code>wan2.7-image-pro</code> 走同步的 <code>/api/v1/services/aigc/multimodal-generation/generation</code>；<code>wanx2.1-t2i-turbo</code> 走 <code>/api/v1/services/aigc/text2image/image-synthesis</code> 异步任务。两者目前都只支持<strong>文生图</strong>， 参考图生图请选择 Kling 图片模型。</p>
+<h2 id="7-规划器与视觉评审-llm-provider">7. 规划器与视觉评审（LLM Provider）</h2>
+<p>两者都是 OpenAI 兼容接口，改 <code>base_url</code> + <code>api_key</code> + <code>model</code> 即可切换厂商。</p>
+<pre><code class="language-env"># DeepSeek（默认）
+VIDEOAGENT_LLM_BASE_URL=https://api.deepseek.com/v1
+VIDEOAGENT_LLM_MODEL=deepseek-flash
+
+# 通义千问
+VIDEOAGENT_LLM_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+VIDEOAGENT_LLM_MODEL=qwen-plus
+
+# 视觉评审
+VIDEOAGENT_VISION_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
+VIDEOAGENT_VISION_MODELS=[&quot;qwen-vl-max&quot;]</code></pre>
+<ul>
+<li>不配置 Key 时使用确定性的本地 Planner，不会静默调用外部模型。</li>
+<li>远程 Planner 超时或返回不可解析结果时，回退本地 Planner 并在 Agent 轨迹中说明。</li>
+<li>视觉评审只对已导出的成片运行；未配置评估器时明确提示，不伪造分数。</li>
+</ul>
+<h2 id="8-媒体存储">8. 媒体存储</h2>
+<pre><code class="language-env">VIDEOAGENT_MEDIA_STORAGE=local        # local | oss
+VIDEOAGENT_MEDIA_DIR=.data/media
+VIDEOAGENT_OSS_ENDPOINT=
+VIDEOAGENT_OSS_BUCKET=
+VIDEOAGENT_OSS_ACCESS_KEY_ID=
+VIDEOAGENT_OSS_ACCESS_KEY_SECRET=
+VIDEOAGENT_OSS_PREFIX=videoagent</code></pre>
+<ul>
+<li><code>local</code>：媒体目录即持久层，默认行为。</li>
+<li><code>oss</code>：写入时镜像（上传、生成图、生成视频、成片、封面），读取缺失时回源；FFmpeg 始终</li>
+<p>处理本地文件。</p>
+<li>启用前先 <code>cd services/api &amp;&amp; uv sync --extra oss</code>；缺凭据抛 <code>StorageError</code>，不静默降级。</li>
+</ul>
+<h3 id="8-1-创建-bucket-与-ram-子账号">8.1 创建 Bucket 与 RAM 子账号</h3>
+<p><strong>不要用主账号 AccessKey。</strong> 生产与团队环境用 RAM 子账号，权限限定到 Bucket + 前缀。</p>
+<ol>
+<li>开通 OSS，创建 Bucket：</li>
+</ol>
+<ul>
+<li>地域与 API/百炼一致（例如北京 <code>oss-cn-beijing</code>）。</li>
+<li>读写权限选<strong>私有</strong>——应用通过自己的 API 代理下载，不需要公共读。</li>
+<li>不需要开启静态网站托管。</li>
+</ul>
+<ol>
+<li>创建 RAM 用户：控制台 → RAM 访问控制 → 用户 → 创建用户，勾选「OpenAPI 调用访问」，</li>
+<p>只生成 AccessKey，不创建控制台登录密码。</p>
+<li>给该用户绑定自定义策略（最小权限，只覆盖本仓库使用的前缀）：</li>
+</ol>
+<pre><code class="language-json">{
+  &quot;Version&quot;: &quot;1&quot;,
+  &quot;Statement&quot;: [
+    {
+      &quot;Effect&quot;: &quot;Allow&quot;,
+      &quot;Action&quot;: [&quot;oss:PutObject&quot;, &quot;oss:GetObject&quot;, &quot;oss:DeleteObject&quot;],
+      &quot;Resource&quot;: [&quot;acs:oss:*:*:your-bucket/videoagent/*&quot;]
+    }
+  ]
+}</code></pre>
+<ol>
+<li>填 <code>.env</code> 第 4 组，执行 <code>cd services/api &amp;&amp; uv sync --extra oss</code>。</li>
+<li>验证：<code>uv run --project services/api python scripts/check-oss.py</code> 会做一次</li>
+<p>put → get → delete 往返，并打印 Bucket 与 Endpoint。</p>
+</ol>
+<p>补充：ECS 与 Bucket 同地域时可用内网 Endpoint （<code>https://oss-cn-beijing-internal.aliyuncs.com</code>）省流量；本地开发必须用公网 Endpoint。 当前只支持静态 AK/SK，尚未接入 STS 临时凭证。</p>
+<h2 id="9-新增一个-provider">9. 新增一个 Provider</h2>
+<ol>
+<li>在 <code>providers/</code> 实现 <code>name / estimate / submit / status</code> 四个成员。</li>
+<li>在 <code>providers/factory.py</code> 注册模式，必要时在 <code>services/provider_resolver.py</code> 处理用户级鉴权。</li>
+<li>在 <code>config.py</code> 用 <code>VIDEOAGENT_</code> 前缀增加配置，并在 <code>.env.example</code> 留空示例。</li>
+<li>如果支持模型别名，加入 <code>api/generation.py</code> 的别名表与 <code>Provider/模型</code> 正则。</li>
+<li>用 MockTransport 或 Fake CLI 写契约测试，不依赖真实付费调用。</li>
+</ol>
+<h2 id="10-已知限制">10. 已知限制</h2>
+<ul>
+<li>Wanx、Kling MCP、Pippit 的真实联调需要各自的 Key 或登录态，CI 只跑契约测试。</li>
+<li>OSS 后端仅对假 SDK 做过单测，未在 CI 上跑真实 Bucket。</li>
+<li>万相不支持 21:9；需要 21:9 时请在导出阶段裁切，而不是依赖 Provider。</li>
+</ul>
+<p>参考：<a href="https://www.alibabacloud.com/help/zh/model-studio/qwen-api-via-openai-chat-completions">DashScope OpenAI 兼容接口</a>、 <a href="https://help.aliyun.com/zh/model-studio/text-to-video-api-reference">万相文生视频 API</a>、 <a href="https://help.aliyun.com/zh/oss/developer-reference/python-sdk/">OSS Python SDK</a></p></article>
+    </main>
+    <script src="../docs.js?v=34"></script>
+  </body>
+</html>

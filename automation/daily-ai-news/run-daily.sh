@@ -3,7 +3,7 @@ set -euo pipefail
 
 REPO="/Users/jerryli/Documents/GitHub/0x0addc001/VideoAgent"
 DATE="$(date +%F)"
-OUT="$HOME/Documents/VideoAgentNews/$DATE"
+OUT="$HOME/Downloads/VideoAgentNews/$DATE"
 LOG="$HOME/Library/Logs/videoagent-daily-ai-news.log"
 UV="$HOME/.local/bin/uv"
 

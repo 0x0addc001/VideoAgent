@@ -1,12 +1,13 @@
 # Daily AI Morning Brief
 
 Automated 6:00 a.m. episode: fetch AI news, edit a 5-minute script, narrate with
-Edge TTS, render a whiteboard with the host portrait, and optionally upload to
-YouTube.
+Edge TTS male voice, render a beat-synced whiteboard with news images and an
+animated host portrait, and write the MP4 to
+`~/Downloads/VideoAgentNews`. YouTube upload is off by default.
 
 ## Output
 
-`~/Documents/VideoAgentNews/YYYY-MM-DD/`
+`~/Downloads/VideoAgentNews/YYYY-MM-DD/`
 
 - `AI-Morning-Brief-YYYY-MM-DD.mp4` — 1920×1080, ~5 minutes
 - `captions.srt` — narration captions for YouTube
@@ -42,9 +43,9 @@ uv run --with google-api-python-client --with google-auth-oauthlib \
 Open the printed URL and approve. The token is stored at
 `~/.config/videoagent/youtube-token.json` with mode 600.
 
-After that, the daily run uploads each episode as **unlisted** by default and
-writes `youtube-url.txt` in the episode directory. Change `--privacy` to
-`public` in `run-daily.sh` when you trust the output.
+After that, set `DAILY_NEWS_UPLOAD=1` to let the daily run upload each episode
+as **unlisted** and write `youtube-url.txt` in the episode directory. Leave it
+unset for local-only output.
 
 ## Schedule
 
@@ -77,8 +78,8 @@ model cannot invent a URL silently.
 
 ## Notes
 
-- The host is a static portrait with a subtle whiteboard standee; lip-sync is a
-  later upgrade that needs a third-party avatar service.
+- The host portrait breathes and sways; lip-sync is a later upgrade that needs a
+  third-party avatar service.
 - No captions are burned into the whiteboard; upload `captions.srt` to YouTube
   or use auto captions.
 - Cost per episode is one LLM call plus Edge TTS; no paid video model is used.
