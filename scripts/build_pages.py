@@ -20,11 +20,6 @@ DOCUMENTS = {
         "en": "product/product-requirements.en.md",
         "zh-CN": "product/product-requirements.md",
     },
-    "daily-brief": {
-        "title": "Brief",
-        "en": "internal/daily-ai-news.en.md",
-        "zh-CN": "internal/daily-ai-news.md",
-    },
     "operations": {
         "title": "Ops",
         "en": "product/operations.en.md",
@@ -323,6 +318,14 @@ def build_static_demo() -> None:
 
 
 
+def drop_duplicate_names(directory: Path) -> None:
+    if not directory.exists():
+        return
+    for child in directory.glob("* [0-9].*"):
+        if child.is_file():
+            child.unlink()
+
+
 def build_static_client() -> None:
     """Export the real Next client with the static demo API and no server routes."""
     web = ROOT / "apps" / "web"
@@ -364,6 +367,7 @@ def build_static_client() -> None:
     if OUTPUT.exists():
         shutil.rmtree(OUTPUT)
     shutil.copytree(web / "out", OUTPUT)
+    drop_duplicate_names(OUTPUT / "docs")
     (OUTPUT / "index.html").write_text(
         '<!doctype html><meta charset="utf-8">'
         '<meta http-equiv="refresh" content="0; url=./en/">'
@@ -378,6 +382,7 @@ def main() -> None:
     build_static_demo()
     docs_output = OUTPUT / "docs"
     docs_output.mkdir(parents=True, exist_ok=True)
+    drop_duplicate_names(docs_output)
     search_index: list[dict[str, str]] = []
 
     for document_id, document in DOCUMENTS.items():
@@ -413,6 +418,7 @@ def main() -> None:
     if web_docs.exists():
         shutil.rmtree(web_docs)
     shutil.copytree(docs_output, web_docs)
+    drop_duplicate_names(web_docs)
     shutil.copy2(WEB_PUBLIC / "docs.css", OUTPUT / "docs.css")
     shutil.copy2(WEB_PUBLIC / "docs.js", OUTPUT / "docs.js")
 

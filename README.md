@@ -10,8 +10,7 @@ Documentation includes matching editions in both languages.
 [Live project homepage](https://0x0addc001.github.io/VideoAgent/) ·
 [Product requirements](docs/product/product-requirements.en.md) ·
 [Architecture](docs/tech/architecture.en.md) ·
-[APIs](docs/tech/api-reference.en.md) ·
-[Daily AI Brief](docs/internal/daily-ai-news.en.md)
+[APIs](docs/tech/api-reference.en.md)
 
 ## Demo
 
