@@ -4,7 +4,7 @@ Every day at 06:00, fetch AI news and produce a five-minute English whiteboard b
 
 ## Pipeline
 
-1. **Fetch**: newest arXiv `cs.AI` / `cs.LG` / `cs.CL` papers, plus OpenAI News, Anthropic News, Google DeepMind, Hugging Face and TechCrunch AI RSS/pages.
+1. **Fetch**: only arXiv `cs.AI` / `cs.LG` / `cs.CL` papers submitted in the last 24 hours. If arXiv is quiet (weekend), fall back to the newest 24-hour submission batch and say so in the log.
 2. **Edit**: call the DashScope-compatible LLM configured in `services/api/.env`; select five stories and write a 650–720 word script. Every URL must come from the fetched candidate set.
 3. **Narrate**: Edge TTS `en-US-AndrewNeural` male voice; one audio/SRT per beat so the whiteboard and narration stay in lockstep.
 4. **Whiteboard**: render 1920×1080 slides with Chrome headless: heading, a five-story agenda on the opener, bullets revealed per beat, a news/paper image and source domain.

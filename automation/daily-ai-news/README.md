@@ -64,12 +64,9 @@ powered off, it does not backfill the missed day.
 
 ## Sources
 
-- arXiv cs.AI / cs.LG / cs.CL
-- OpenAI News
-- Anthropic News
-- Google DeepMind blog
-- Hugging Face blog
-- TechCrunch AI
+- arXiv cs.AI / cs.LG / cs.CL, submitted in the last 24 hours
+- If arXiv has no new submissions (weekend/holiday), the newest 24-hour
+  submission batch is used and the fallback is logged
 
 The editor model is the same DashScope-compatible LLM configured in
 `services/api/.env`. Links are validated against the fetched candidate set; the

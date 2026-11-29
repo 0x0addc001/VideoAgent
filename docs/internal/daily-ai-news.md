@@ -4,7 +4,7 @@
 
 ## 流水线
 
-1. **抓取**：arXiv `cs.AI` / `cs.LG` / `cs.CL` 最新论文，OpenAI News、Anthropic News、Google DeepMind、Hugging Face、TechCrunch AI 的 RSS/页面。
+1. **抓取**：只抓 arXiv `cs.AI` / `cs.LG` / `cs.CL` 过去 24 小时提交的论文；arXiv 周末安静时回退到最新一批 24 小时投稿，并在日志中说明。
 2. **编辑**：调用 `services/api/.env` 中配置的 DashScope 兼容 LLM，选出 5 条，写 650–720 词口播稿；所有 URL 必须来自抓取候选集。
 3. **配音**：Edge TTS `en-US-AndrewNeural` 男声；每个讲解节拍单独生成音频和 SRT，画面与声音逐拍对齐。
 4. **白板**：Chrome headless 渲染 1920×1080 白板页，包含标题、开头的 5 条目录、逐条出现的要点、新闻/论文配图和来源域名。

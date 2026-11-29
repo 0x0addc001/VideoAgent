@@ -34,18 +34,8 @@ OUTPUT_ROOT = Path.home() / "Downloads" / "VideoAgentNews"
 ARXIV_URL = (
     "http://export.arxiv.org/api/query?"
     "search_query=cat:cs.AI+OR+cat:cs.LG+OR+cat:cs.CL"
-    "&sortBy=submittedDate&sortOrder=descending&max_results=30"
+    "&sortBy=submittedDate&sortOrder=descending&max_results=100"
 )
-FEEDS = {
-    "OpenAI": "https://openai.com/news/rss.xml",
-    "Google DeepMind": "https://deepmind.google/blog/rss.xml",
-    "Hugging Face": "https://huggingface.co/blog/feed.xml",
-    "TechCrunch AI": "https://techcrunch.com/category/artificial-intelligence/feed/",
-}
-ANTHROPIC_URL = "https://www.anthropic.com/news"
-SOURCES = ["arXiv", "OpenAI", "Anthropic", "Google DeepMind", "Hugging Face", "TechCrunch AI"]
-
-
 def env_value(name: str) -> str | None:
     env_file = ROOT / "services" / "api" / ".env"
     if env_file.exists():
@@ -92,7 +82,7 @@ def fetch_arxiv() -> list[dict]:
     items: list[dict] = []
     try:
         feed = feedparser.parse(ARXIV_URL)
-        for entry in feed.entries[:12]:
+        for entry in feed.entries[:80]:
             add_item(
                 items,
                 source="arXiv",
@@ -106,63 +96,23 @@ def fetch_arxiv() -> list[dict]:
     return items
 
 
-def fetch_rss(name: str, url: str) -> list[dict]:
-    items: list[dict] = []
-    try:
-        feed = feedparser.parse(url)
-        for entry in feed.entries[:8]:
-            add_item(
-                items,
-                source=name,
-                title=entry.get("title", ""),
-                url=entry.get("link", ""),
-                summary=entry.get("summary") or entry.get("description") or "",
-                published=parse_date(entry.get("published") or entry.get("updated")),
-            )
-    except Exception as exc:
-        print(f"[fetch] {name} failed: {exc}")
-    return items
-
-
-def fetch_anthropic() -> list[dict]:
-    items: list[dict] = []
-    try:
-        response = httpx.get(ANTHROPIC_URL, timeout=20, follow_redirects=True)
-        response.raise_for_status()
-        soup = BeautifulSoup(response.text, "html.parser")
-        seen: set[str] = set()
-        for anchor in soup.find_all("a", href=True):
-            href = anchor["href"]
-            if not href.startswith("/news/") or href in {"/news", "/news/"} or href in seen:
-                continue
-            title = anchor.get_text(" ", strip=True)
-            if len(title) < 15:
-                continue
-            seen.add(href)
-            add_item(
-                items,
-                source="Anthropic",
-                title=title,
-                url=urljoin(ANTHROPIC_URL, href),
-                summary="",
-                published=datetime.now(UTC),
-            )
-            if len(items) >= 6:
-                break
-    except Exception as exc:
-        print(f"[fetch] Anthropic failed: {exc}")
-    return items
-
-
 def collect_items() -> list[dict]:
     items = fetch_arxiv()
-    for name, url in FEEDS.items():
-        items.extend(fetch_rss(name, url))
-    items.extend(fetch_anthropic())
-    cutoff = datetime.now(UTC) - timedelta(hours=72)
-    recent = [item for item in items if (parse_date(item["published"]) or datetime.now(UTC)) >= cutoff]
-    if len(recent) < 12:
-        recent = items
+    cutoff = datetime.now(UTC) - timedelta(hours=24)
+    recent = [
+        item
+        for item in items
+        if (parse_date(item["published"]) or datetime.now(UTC)) >= cutoff
+    ]
+    if not recent and items:
+        newest = max((parse_date(item["published"]) for item in items), default=None)
+        if newest is not None:
+            print(f"[fetch] no papers in the last 24h; using the latest arXiv batch from {newest.isoformat()}")
+            recent = [
+                item
+                for item in items
+                if (parse_date(item["published"]) or datetime.now(UTC)) >= newest - timedelta(hours=24)
+            ]
     seen: set[str] = set()
     deduped: list[dict] = []
     for item in sorted(recent, key=lambda value: value["published"], reverse=True):
@@ -184,27 +134,27 @@ def call_llm(items: list[dict], date_label: str, count: int) -> dict:
         f"{index + 1}. [{item['source']}] {item['title']}\n{item['url']}\n{item['summary'][:240]}"
         for index, item in enumerate(items)
     )
-    prompt = f"""You are the editor of a daily AI morning brief for software engineers and technical founders.
+    prompt = f"""You are the research editor of a daily AI paper brief.
 
 Date: {date_label}
-Pick exactly {count} genuinely important stories from the candidates below. Prefer model releases, major research results, safety/policy shifts, and infrastructure changes over minor demos.
+All candidates are arXiv papers submitted in the last 24 hours. Pick exactly {count} papers that matter most for AI researchers and engineers: a novel capability, a strong empirical result, a new benchmark, or a result that changes how we build systems. Skip incremental tweaks.
 
 Write a 5-minute English whiteboard briefing. Total spoken narration must be 700-760 words (about 5 minutes at 150 wpm).
-Each story has exactly 3 beats. Each beat narration is 42-50 words; each bullet is at most 10 words. Keep it conversational, specific, and energetic: sound like a sharp friend explaining the news, not a press release. Use short sentences, one rhetorical question per episode, and a clear "why it matters" beat. Avoid clichés like "let's dive in".
-The intro must only greet the viewer and preview the themes; never list the stories.
+Each paper has exactly 3 beats. Each beat narration is 42-50 words; each bullet is at most 10 words. Explain the problem, the method, the result, and why it matters. Sound like a sharp researcher walking through a paper, not a press release. Use short sentences, one rhetorical question per episode, and concrete numbers where the abstract provides them. Avoid clichés.
+The intro must only greet the viewer and preview the themes; never list the papers.
 Never mention weekdays, time zones, or a publishing time. Use only the date label above.
-Every story must use one of the exact candidate URLs below. Never invent a URL.
+Every paper must use one of the exact candidate URLs below. Never invent a URL.
 
 Return ONLY JSON with this shape:
 {{
   "episode_title": "AI Morning Brief - {date_label}",
   "intro": {{"heading": "AI MORNING BRIEF", "narration": "...", "bullets": ["...", "..."]}},
   "stories": [
-    {{"heading": "short whiteboard title", "source": "source name", "url": "exact candidate url",
+    {{"heading": "short whiteboard title", "source": "arXiv", "url": "exact candidate url",
       "beats": [
-        {{"narration": "30-40 words, one spoken beat", "bullet": "max 10 words on the whiteboard"}},
-        {{"narration": "30-40 words", "bullet": "max 10 words"}},
-        {{"narration": "30-40 words", "bullet": "max 10 words"}}
+        {{"narration": "42-50 words, one spoken beat", "bullet": "max 10 words on the whiteboard"}},
+        {{"narration": "42-50 words", "bullet": "max 10 words"}},
+        {{"narration": "42-50 words", "bullet": "max 10 words"}}
       ]}}
   ],
   "outro": {{"heading": "That's the brief.", "narration": "...", "bullets": ["Links in the description", "..."]}}
@@ -219,7 +169,7 @@ Candidates:
         json={
             "model": model,
             "messages": [
-                {"role": "system", "content": "You are a precise news editor. Output valid JSON only."},
+                {"role": "system", "content": "You are a precise research editor. Output valid JSON only."},
                 {"role": "user", "content": prompt},
             ],
             "temperature": 0.4,
@@ -426,6 +376,19 @@ def fetch_story_image(story: dict, directory: Path, stem: str) -> Path | None:
     url = story["url"]
     target = directory / f"{stem}-news.jpg"
     source = directory / f"{stem}-news-source"
+    if story.get("source") == "arXiv":
+        shot = screenshot_page(url, directory, stem)
+        if shot is not None:
+            try:
+                subprocess.run(
+                    ["ffmpeg", "-y", "-loglevel", "error", "-i", str(shot),
+                     "-vf", "scale=640:360:force_original_aspect_ratio=increase,crop=640:360",
+                     "-q:v", "3", str(target)],
+                    check=True,
+                )
+                return target
+            except Exception:
+                pass
     try:
         response = httpx.get(url, timeout=20, follow_redirects=True, headers={"User-Agent": "Mozilla/5.0"})
         response.raise_for_status()
@@ -479,7 +442,7 @@ def slide_html(section: dict, *, date_label: str, kind: str, index: int, total: 
     if kind == "intro":
         heading = "Good morning."
         bullets = []
-        section = {**section, "subtitle": f"Today's agenda · {total} stories · 5 minutes"}
+        section = {**section, "subtitle": f"Today's agenda · {total} papers · 5 minutes"}
     bullets_html = "".join(f"<li>{item}</li>" for item in bullets)
     agenda = section.get("agenda", []) if kind == "intro" else []
     agenda_html = "".join(
@@ -519,25 +482,25 @@ body {{
 .top .dot {{ width:14px; height:14px; border-radius:50%; background:var(--red); }}
 .date {{ position:absolute; right:72px; top:48px; font-size:24px; color:#6c665b; }}
 .rule {{ position:absolute; left:72px; right:72px; top:96px; height:3px; background:var(--ink); opacity:.22; }}
-.content {{ position:absolute; left:86px; top:170px; width:1260px; }}
-.number {{ font-family:"Chalkboard","Bradley Hand",cursive; font-size:130px; line-height:.9; color:var(--blue); opacity:.9; }}
-h1 {{ margin:8px 0 22px; font-size:68px; line-height:1.02; max-width:1080px; }}
+.content {{ position:absolute; left:72px; top:140px; bottom:235px; width:1450px; display:flex; flex-direction:column; justify-content:center; }}
+.number {{ font-family:"Chalkboard","Bradley Hand",cursive; font-size:150px; line-height:.85; color:var(--blue); opacity:.9; margin-bottom:4px; }}
+h1 {{ margin:6px 0 28px; font-size:88px; line-height:1.0; max-width:1400px; }}
 ul {{ margin:0; padding-left:44px; }}
-li {{ font-size:30px; line-height:1.38; margin:0 0 12px; max-width:1040px; }}
+li {{ font-size:48px; line-height:1.28; margin:0 0 26px; max-width:1400px; }}
 li.current {{ background:linear-gradient(transparent 68%, #ffe66d 68%); }}
-.agenda {{ list-style:none; padding:0; margin:18px 0 0; display:grid; gap:12px; max-width:1420px; }}
-.agenda li {{ font-size:31px; line-height:1.2; padding-left:18px; border-left:6px solid var(--blue); }}
-.agenda .idx {{ display:inline-block; min-width:34px; color:var(--red); font-family:"Chalkboard",cursive; font-size:26px; }}
+.agenda {{ list-style:none; padding:0; margin:16px 0 0; display:grid; gap:16px; max-width:1460px; }}
+.agenda li {{ font-size:44px; line-height:1.18; padding-left:22px; border-left:7px solid var(--blue); }}
+.agenda .idx {{ display:inline-block; min-width:42px; color:var(--red); font-family:"Chalkboard",cursive; font-size:34px; }}
 li::marker {{ color:var(--red); }}
-.source {{ position:absolute; left:88px; bottom:210px; font-size:24px; color:#6c665b; max-width:1150px; }}
+.source {{ position:absolute; left:72px; bottom:210px; font-size:26px; color:#6c665b; max-width:1150px; }}
 .source b {{ color:var(--blue); }}
-.news {{ position:absolute; right:80px; top:150px; width:400px; height:250px; object-fit:cover; border:10px solid #fff; box-shadow:0 14px 30px rgba(0,0,0,.22); transform:rotate(2.2deg); background:#fff; }}
+.news {{ position:absolute; right:50px; top:140px; width:340px; height:210px; object-fit:cover; border:10px solid #fff; box-shadow:0 14px 30px rgba(0,0,0,.22); transform:rotate(2.2deg); background:#fff; }}
 .sticky {{ position:absolute; right:88px; top:190px; width:290px; padding:24px 22px; background:#fff3a8; transform:rotate(2.4deg); box-shadow:0 10px 24px rgba(0,0,0,.12); font-size:27px; line-height:1.35; color:#3b3425; }}
 .sticky b {{ color:var(--red); }}
 .badge {{ position:absolute; right:88px; top:170px; font-size:22px; letter-spacing:.12em; color:var(--blue); text-transform:uppercase; }}
 .intro h1 {{ font-size:120px; max-width:1280px; }}
 .intro .sub {{ font-size:38px; color:#5b554a; margin-top:22px; }}
-.footer {{ position:absolute; left:88px; bottom:170px; font-size:20px; color:#8a8375; letter-spacing:.08em; }}
+.footer {{ position:absolute; left:72px; bottom:170px; font-size:22px; color:#8a8375; letter-spacing:.08em; }}
 </style>
 <div class="top"><span class="dot"></span> {tag}</div>
 <div class="date">{html.escape(date_label)}</div>
@@ -551,7 +514,7 @@ li::marker {{ color:var(--red); }}
 {f'<div class="source"><b>{source}</b> · {host}{short_url}</div>' if url else ''}
 {image_html}
 {f'<div class="sticky"><b>Why it matters</b><br>{html.escape(section.get("sticky", ""))}</div>' if section.get("sticky") else ''}
-<div class="footer">VideoAgent · Daily AI Brief · {f"Story {index + 1} / {total}" if kind == "story" else "DAILY BRIEF"}</div>
+<div class="footer">VideoAgent · Daily AI Brief · {f"Paper {index + 1} / {total}" if kind == "story" else "DAILY BRIEF"}</div>
 """
 
 
@@ -634,7 +597,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,Helvetica,26,&H00FFFFFF,&H000000FF,&H90000000,&H90000000,0,0,0,0,100,100,0,0,3,1.2,0,2,180,180,26,1
+Style: Default,Helvetica,30,&H00FFFFFF,&H000000FF,&H90000000,&H90000000,0,0,0,0,100,100,0,0,3,1.2,0,2,160,160,26,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -701,11 +664,11 @@ def main() -> None:
     items = collect_items()
     (out / "candidates.json").write_text(json.dumps(items, indent=2), encoding="utf-8")
     print(f"[fetch] {len(items)} candidates")
-    if len(items) < args.stories:
-        raise SystemExit("Not enough news items to build an episode.")
-
     print("[2/6] editor pass")
-    data = call_llm(items, date_label, args.stories)
+    count = min(args.stories, len(items))
+    if count < 1:
+        raise SystemExit("No arXiv papers in the last 24 hours.")
+    data = call_llm(items, date_label, count)
     (out / "script.json").write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
     sources = [
         {"title": story["heading"], "source": story["source"], "url": story["url"]}
@@ -722,16 +685,15 @@ def main() -> None:
     intro = {**data["intro"], "agenda": [story["heading"] for story in data["stories"]]}
     sections: list[tuple[str, dict]] = [("intro", intro)]
     for story_index, story in enumerate(data["stories"]):
-        visible: list[str] = []
+        all_bullets = [beat["bullet"] for beat in story["beats"]]
         for beat_index, beat in enumerate(story["beats"]):
-            visible.append(beat["bullet"])
             sections.append(
                 (
                     f"story-{story_index + 1}-{beat_index + 1}",
                     {
                         **story,
                         "narration": beat["narration"],
-                        "bullets": visible.copy(),
+                        "bullets": all_bullets,
                         "current": beat["bullet"],
                         "story_index": story_index,
                     },
@@ -771,7 +733,7 @@ def main() -> None:
     for _index, (stem, section, audio, subtitle) in enumerate(audio_paths):
         kind = "intro" if stem == "intro" else "outro" if stem == "outro" else "story"
         story_index = section.get("story_index", 0)
-        slide = render_slide(section, date_label=date_label, kind=kind, index=story_index, total=args.stories, directory=work, stem=stem)
+        slide = render_slide(section, date_label=date_label, kind=kind, index=story_index, total=count, directory=work, stem=stem)
         slides.append((stem, section, audio, subtitle, slide))
 
     print("[5/6] segments")
@@ -802,7 +764,7 @@ def main() -> None:
     description_lines = [
         f"{data['episode_title']}",
         "",
-        "Your daily 5-minute AI briefing, explained like a morning whiteboard stand-up.",
+        "Five arXiv papers from the last 24 hours, explained like a morning whiteboard stand-up.",
         "",
         "Stories:",
     ]
