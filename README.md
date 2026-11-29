@@ -12,14 +12,6 @@ Documentation includes matching editions in both languages.
 [Architecture](docs/tech/architecture.en.md) ·
 [APIs](docs/tech/api-reference.en.md)
 
-## Related
-
-[AINews](https://github.com/0x0addc001/AINews) is a daily five-minute arXiv
-paper brief: it picks the most important AI papers from the last 24 hours and
-renders a captioned whiteboard episode with the authors, abstract, keywords and
-paper figures. AINews is standalone and does not call the VideoAgent API; it
-shares the local FFmpeg/TTS rendering approach and reads the LLM credentials.
-
 ## Demo
 
 [![Watch the VideoAgent promo on YouTube](docs/assets/youtube-thumbnail.jpg)](https://youtu.be/UF6rn-3OU0c)
