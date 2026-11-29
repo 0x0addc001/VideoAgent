@@ -587,9 +587,10 @@ def slide_html(section: dict, *, date_label: str, kind: str, index: int, total: 
     if len(abstract) > 520:
         abstract = abstract[:520].rsplit(".", 1)[0] + "."
     meta_html = (
-        f'<div class="meta"><span class="label">Authors</span>{html.escape(", ".join(authors) or "Not listed")}</div>'
-        f'<div class="meta"><span class="label">Institutions</span>{html.escape(" · ".join(institutions) or "Not listed in the arXiv HTML")}</div>'
-        f'<div class="abstract"><span class="label">Abstract</span>{html.escape(abstract)}</div>'
+        f'<div class="meta"><span class="label">Authors:</span> {html.escape(", ".join(authors) or "Not listed")}</div>'
+        f'<div class="meta"><span class="label">Institutions:</span> {html.escape(" · ".join(institutions) or "Not listed in the arXiv HTML")}</div>'
+        f'<div class="abstract"><span class="label">Abstract:</span> {html.escape(abstract)}</div>'
+        f'<div class="link"><span class="label">Link:</span> <span class="url">{html.escape(url)}</span></div>'
     )
     refs = section.get("references", [])
     refs_html = "".join(
@@ -650,21 +651,24 @@ li::marker {{ color:var(--red); }}
 .intro h1 {{ font-size:120px; max-width:1280px; }}
 .intro .sub {{ font-size:38px; color:#5b554a; margin-top:22px; }}
 .meta {{ font-size:29px; line-height:1.25; color:#3b3425; max-width:1380px; margin:0 0 12px; }}
-.label {{ display:block; font-family:"Helvetica Neue",sans-serif; font-size:17px; letter-spacing:.16em; text-transform:uppercase; color:var(--blue); margin-bottom:4px; }}
+.label {{ display:inline; font-family:inherit; font-size:29px; letter-spacing:0; text-transform:none; color:var(--blue); margin-right:6px; }}
 .abstract {{ font-size:30px; line-height:1.34; color:var(--ink); max-width:1380px; margin-top:12px; }}
-.abstract .label {{ margin-bottom:6px; }}
-.refs {{ list-style:none; padding:0; margin:16px 0 0; display:grid; gap:14px; max-width:1500px; }}
-.refs li {{ border-left:6px solid var(--blue); padding-left:18px; }}
-.ref-title {{ font-size:26px; line-height:1.2; }}
-.ref-url {{ font-size:18px; color:var(--blue); font-family:"Helvetica Neue",sans-serif; word-break:break-all; }}
+.link {{ font-size:25px; line-height:1.3; color:var(--blue); max-width:1380px; margin-top:14px; }}
+.link .url {{ font-family:inherit; word-break:break-all; color:var(--blue); }}
+.refs {{ list-style:none; padding:0; margin:14px 0 0; display:grid; gap:14px; max-width:1540px; }}
+.refs li {{ border-left:7px solid var(--blue); padding-left:20px; }}
+.ref-title {{ font-size:34px; line-height:1.2; }}
+.ref-url {{ font-size:25px; line-height:1.3; color:var(--blue); font-family:inherit; word-break:break-all; }}
+.content .sub {{ font-size:30px; color:#5b554a; margin-top:16px; }}
+.outro {{ justify-content:flex-start; }}
+.outro h1 {{ font-size:100px; margin:0 0 6px; }}
 </style>
 <div class="top"><span class="dot"></span> {tag}</div>
 <div class="date">{html.escape(date_label)}</div>
 <div class="rule"></div>
-<div class="content {'intro' if kind == 'intro' else ''}">
+<div class="content {kind}">
   {content_html}
 </div>
-{f'<div class="source"><b>{source}</b> · {host}{short_url}</div>' if url and kind == "story" else ''}
 {image_html}
 {f'<div class="sticky"><b>Why it matters</b><br>{html.escape(section.get("sticky", ""))}</div>' if section.get("sticky") else ''}
 """
