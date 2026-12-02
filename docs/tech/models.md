@@ -196,6 +196,66 @@ VIDEOAGENT_WANX_TIMEOUT_SECONDS=300
 `/api/v1/services/aigc/text2image/image-synthesis` 异步任务。两者目前都只支持**文生图**，
 参考图生图请选择 Kling 图片模型。
 
+### 6.1 ComfyUI Provider（本机或远程）
+
+ComfyUI 是**外部渲染器**，不是嵌入 VideoAgent 的节点编辑器。后端提交白名单内的
+API Format workflow，轮询 `/history/{prompt_id}`，再把结果下载到 VideoAgent 的存储。
+浏览器不直接访问 ComfyUI。
+
+```env
+VIDEOAGENT_VIDEO_PROVIDER=comfyui
+VIDEOAGENT_COMFYUI_BASE_URL=http://gpu-box:8188
+VIDEOAGENT_COMFYUI_API_KEY=change-me
+VIDEOAGENT_COMFYUI_API_KEY_HEADER=X-API-Key
+VIDEOAGENT_COMFYUI_WORKFLOW_DIR=.data/comfyui-workflows
+VIDEOAGENT_COMFYUI_WORKFLOW_REGISTRY=workflows.json
+VIDEOAGENT_COMFYUI_MODEL=comfyui-video
+VIDEOAGENT_COMFYUI_TIMEOUT_SECONDS=900
+VIDEOAGENT_COMFYUI_DEFAULT_FPS=16
+```
+
+必须配置 `VIDEOAGENT_COMFYUI_BASE_URL`；只有配置后，模型才会出现在
+`GET /providers/models`。ComfyUI 应放在 VPN、内网或带认证的反向代理后面，不要直接暴露
+`8188`。
+
+#### Workflow registry
+
+在 ComfyUI 中用 **Save (API Format)** 导出 workflow，放入 workflow 目录。
+`workflows.json` 把模型 id 映射到文件及参数绑定的 JSON path：
+
+```json
+{
+  "comfyui-video": {
+    "workflow": "text2video.json",
+    "bindings": {
+      "prompt": ["6", "inputs", "text"],
+      "negative_prompt": ["7", "inputs", "text"],
+      "width": ["5", "inputs", "width"],
+      "height": ["5", "inputs", "height"],
+      "frames": ["5", "inputs", "length"],
+      "fps": ["5", "inputs", "fps"],
+      "seed": ["3", "inputs", "seed"],
+      "reference_image": ["10", "inputs", "image"]
+    }
+  }
+}
+```
+
+支持的绑定：`prompt`、`negative_prompt`、`width`、`height`、`frames`、`fps`、`seed`、
+`reference_image`、`duration_seconds`、`aspect_ratio`、`task_type`。绑定按 JSON path
+写入，不做字符串替换。参考图通过 `POST /upload/image` 上传，使用第一张。
+
+#### 生命周期
+
+1. `POST /prompt` 提交 workflow，保存返回的 `prompt_id`；
+2. 轮询 `GET /history/{prompt_id}`；若为空，再查 `GET /queue` 区分运行中、排队中或已过期；
+3. 找到第一个 `.mp4` 或 `.webm` 输出，通过 `GET /view` 下载；
+4. 返回 `file://` URL，由 `materialize_generation_result` 拷贝到媒体存储；
+5. `execution_error` 映射为 `failed`，走现有退款流程。
+
+ComfyUI 没有内建多用户认证和额度体系。每个 GPU 只跑一个队列，反向代理只允许
+VideoAgent 后端访问，workflow 必须白名单，限制帧数和分辨率，并固定模型/custom node 版本。
+
 ## 7. 规划器与视觉评审（LLM Provider）
 
 两者都是 OpenAI 兼容接口，改 `base_url` + `api_key` + `model` 即可切换厂商。

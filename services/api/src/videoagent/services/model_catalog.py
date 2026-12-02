@@ -36,7 +36,8 @@ class ModelOption:
 
     @property
     def display(self) -> str:
-        return f"{self.provider.title()}/{self.label}"
+        provider = "ComfyUI" if self.provider == "comfyui" else self.provider.title()
+        return f"{provider}/{self.label}"
 
     def estimated_credits(self, duration_seconds: int) -> int:
         return max(1, self.credits_per_second * max(1, duration_seconds))
@@ -102,6 +103,27 @@ def _wanx_image(
         modes=("text_to_image", "image_to_image") if refs else ("text_to_image",),
         max_duration=1,
         ratios=(),
+        max_references=refs,
+        credits_per_second=credits,
+        quality_tier=tier,
+    )
+
+
+def _comfyui(
+    model: str,
+    label: str,
+    *,
+    max_duration: int = 30,
+    refs: int = 1,
+    credits: int = 2,
+    tier: int = 2,
+) -> ModelOption:
+    return ModelOption(
+        "comfyui",
+        model,
+        label,
+        max_duration=max_duration,
+        ratios=("16:9", "9:16", "1:1", "4:3", "3:4"),
         max_references=refs,
         credits_per_second=credits,
         quality_tier=tier,
@@ -183,6 +205,9 @@ def model_catalog(settings: Settings | None = None) -> list[ModelOption]:
     options = list(DEFAULT_MODELS)
     if settings is None:
         return options
+
+    if settings.comfyui_base_url:
+        options.append(_comfyui(settings.comfyui_model, "Video"))
 
     disabled = {value.strip() for value in settings.disabled_models if value.strip()}
     if disabled:

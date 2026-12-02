@@ -68,6 +68,17 @@ class Settings(BaseSettings):
     wanx_model: str = "wan2.6-t2v"
     wanx_resolution: str | None = None
     wanx_timeout_seconds: int = Field(default=300, ge=10, le=1800)
+    comfyui_base_url: str | None = None
+    comfyui_api_key: str | None = None
+    comfyui_api_key_header: str = "X-API-Key"
+    comfyui_workflow_dir: str = "./.data/comfyui-workflows"
+    comfyui_workflow_registry: str = "workflows.json"
+    comfyui_model: str = "comfyui-video"
+    comfyui_timeout_seconds: int = Field(default=900, ge=10, le=3600)
+    comfyui_upload_timeout_seconds: int = Field(default=120, ge=10, le=600)
+    comfyui_credits_per_second: int = Field(default=2, ge=1, le=1000)
+    comfyui_default_fps: int = Field(default=16, ge=1, le=60)
+    comfyui_default_negative_prompt: str = ""
     kling_backend: str = "cli"
     kling_cli_command: str = "kling"
     kling_cli_timeout_seconds: int = Field(default=180, ge=10, le=1800)

@@ -17,6 +17,7 @@ visual review and media storage live here instead of being spread across files.
 | `pippit` | CLI subprocess | Text/image-to-video, task queries, credit balance | Server-owned CLI login | `VIDEOAGENT_PIPPIT_*` |
 | `kling` | CLI or MCP | Text/image-to-video, motion control, ordered multimodal references | China-region CLI OAuth or per-user MCP token | `VIDEOAGENT_KLING_*` |
 | `wanx` | HTTP (DashScope) | Text/image-to-video, multi-shot narration | Server API key | `VIDEOAGENT_WANX_*` |
+| `comfyui` | HTTP (ComfyUI) | Allowlisted text/image-to-video workflows | API key at the reverse proxy | `VIDEOAGENT_COMFYUI_*` |
 
 The planner and visual review speak the OpenAI-compatible protocol (DeepSeek, Qwen,
 and others), and media storage has `local` and `oss` backends. Credentials only ever
@@ -24,7 +25,7 @@ come from environment variables or `.env`; they never enter the code or the repo
 
 ## 2. Resolution order
 
-1. `VIDEOAGENT_VIDEO_PROVIDER` selects the default provider (`mock`, `pippit`, `kling`, `wanx`).
+1. `VIDEOAGENT_VIDEO_PROVIDER` selects the default provider (`mock`, `pippit`, `kling`, `wanx`, `comfyui`).
 2. A `Provider/Model` tag in the project brief (for example `Wanx/Wan 2.6`) overrides it.
 3. An explicit `provider` sent by the client during estimate or generation overrides both.
 4. `mock` short-circuits to the in-process provider and touches no external service.
@@ -210,6 +211,70 @@ Image models use two endpoints: `wan2.7-image` / `wan2.7-image-pro` call the syn
 `/api/v1/services/aigc/multimodal-generation/generation`; `wanx2.1-t2i-turbo` uses the
 asynchronous `/api/v1/services/aigc/text2image/image-synthesis`. Both support **text-to-image**
 only today; pick a Kling image model for reference-image generation.
+
+### 6.1 ComfyUI provider (self-hosted or remote)
+
+ComfyUI is an **external renderer**, not a node editor embedded in VideoAgent. The backend
+submits an allowlisted API-format workflow, polls `/history/{prompt_id}` and downloads the
+result into VideoAgent storage. The browser never talks to ComfyUI.
+
+```env
+VIDEOAGENT_VIDEO_PROVIDER=comfyui
+VIDEOAGENT_COMFYUI_BASE_URL=http://gpu-box:8188
+VIDEOAGENT_COMFYUI_API_KEY=change-me
+VIDEOAGENT_COMFYUI_API_KEY_HEADER=X-API-Key
+VIDEOAGENT_COMFYUI_WORKFLOW_DIR=.data/comfyui-workflows
+VIDEOAGENT_COMFYUI_WORKFLOW_REGISTRY=workflows.json
+VIDEOAGENT_COMFYUI_MODEL=comfyui-video
+VIDEOAGENT_COMFYUI_TIMEOUT_SECONDS=900
+VIDEOAGENT_COMFYUI_DEFAULT_FPS=16
+```
+
+`VIDEOAGENT_COMFYUI_BASE_URL` is required. The model appears in `GET /providers/models`
+only when the URL is configured. Keep ComfyUI behind a VPN, private network or an
+authenticated reverse proxy; never expose port `8188` directly.
+
+#### Workflow registry
+
+Export the workflow from ComfyUI with **Save (API Format)** and keep it in the workflow
+directory. `workflows.json` maps a model id to the file and the JSON paths that receive
+VideoAgent parameters:
+
+```json
+{
+  "comfyui-video": {
+    "workflow": "text2video.json",
+    "bindings": {
+      "prompt": ["6", "inputs", "text"],
+      "negative_prompt": ["7", "inputs", "text"],
+      "width": ["5", "inputs", "width"],
+      "height": ["5", "inputs", "height"],
+      "frames": ["5", "inputs", "length"],
+      "fps": ["5", "inputs", "fps"],
+      "seed": ["3", "inputs", "seed"],
+      "reference_image": ["10", "inputs", "image"]
+    }
+  }
+}
+```
+
+Supported bindings are `prompt`, `negative_prompt`, `width`, `height`, `frames`, `fps`,
+`seed`, `reference_image`, `duration_seconds`, `aspect_ratio` and `task_type`. Bindings are
+applied by JSON path, never by string replacement. Reference images are uploaded through
+`POST /upload/image`; the first reference is used.
+
+#### Lifecycle
+
+1. `POST /prompt` with the built workflow; store the returned `prompt_id`.
+2. Poll `GET /history/{prompt_id}`; if it is absent, check `GET /queue` to distinguish
+   running/queued from expired.
+3. Find the first `.mp4` or `.webm` output and download it through `GET /view`.
+4. Return a `file://` URL; `materialize_generation_result` copies it into media storage.
+5. Map `execution_error` to `failed` and let the existing credit refund path run.
+
+ComfyUI has no built-in multi-user auth or credit accounting. Run one queue per GPU,
+restrict the reverse proxy to the VideoAgent backend, allowlist workflows, cap frames and
+resolution, and pin the model/custom-node versions.
 
 ## 7. Planner and vision review (LLM provider)
 

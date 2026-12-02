@@ -68,6 +68,8 @@ def provider_available(provider: str, settings: Settings) -> bool:
         return True
     if provider == "wanx":
         return bool(settings.wanx_api_key)
+    if provider == "comfyui":
+        return bool(settings.comfyui_base_url)
     if provider == "pippit":
         return shutil.which(settings.pippit_cli_command) is not None
     if provider == "kling":

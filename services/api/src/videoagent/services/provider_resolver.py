@@ -4,6 +4,7 @@ from videoagent.config import Settings
 from videoagent.errors import AppError
 from videoagent.models import User
 from videoagent.providers.base import VideoProvider
+from videoagent.providers.factory import build_comfyui_provider
 from videoagent.providers.kling import KlingVideoProvider
 from videoagent.providers.kling_cli import KlingCLIVideoProvider
 from videoagent.providers.mcp_client import StreamableHTTPToolClient
@@ -25,6 +26,9 @@ async def resolve_video_provider(
     mode = settings.video_provider.lower()
     if mode == "mock":
         return MockVideoProvider()
+
+    if mode == "comfyui":
+        return build_comfyui_provider(settings)
 
     if mode in {"wanx", "dashscope"}:
         return WanxVideoProvider(

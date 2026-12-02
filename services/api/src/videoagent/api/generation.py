@@ -18,6 +18,7 @@ from videoagent.config import Settings
 from videoagent.errors import AppError
 from videoagent.models import Asset, GenerationJob, Project, Shot, Storyboard, User
 from videoagent.providers.base import CostEstimate, GenerationRequest, VideoProvider
+from videoagent.providers.factory import build_comfyui_provider
 from videoagent.providers.oauth import KlingOAuthGateway
 from videoagent.providers.pippit import PippitVideoProvider
 from videoagent.providers.wanx import WanxVideoProvider
@@ -111,7 +112,7 @@ def provider_request(
 
 
 def selected_model(project: Project) -> tuple[str | None, str | None]:
-    match = re.search(r"(?:^|·\s*)(Kling|Pippit|Wanx)/([^·\n]+)", project.brief)
+    match = re.search(r"(?:^|·\s*)(Kling|Pippit|Wanx|ComfyUI|Comfyui)/([^·\n]+)", project.brief)
     if match is None:
         return None, None
     provider = match.group(1).lower()
@@ -149,6 +150,8 @@ async def provider_for_project(
                 model,
             )
         return default_provider, model
+    if provider_name == "comfyui":
+        return build_comfyui_provider(settings), model
     if provider_name == "wanx":
         if default_provider.name != "wanx":
             return (
