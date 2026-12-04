@@ -78,3 +78,20 @@ async def test_build_cache_key_changes_after_shot_edit(client):
     after_key = after["manifest"]["shots"][0]["cache_key"]
     assert before_key != after_key
     assert before["manifest"]["shots"][1]["cache_key"] == after["manifest"]["shots"][1]["cache_key"]
+
+
+
+@pytest.mark.api
+async def test_planned_build_executes_into_artifacts(client):
+    data = await setup_project(client)
+    project = data["project"]
+    build = (await client.post(f"/api/v1/projects/{project['id']}/builds")).json()
+
+    executed = await client.post(
+        f"/api/v1/projects/{project['id']}/builds/{build['id']}/execute"
+    )
+    assert executed.status_code == 200
+    body = executed.json()
+    assert body["status"] == "succeeded"
+    assert len(body["manifest"]["artifacts"]) == 2
+    assert all(item["checksum"] for item in body["manifest"]["artifacts"])

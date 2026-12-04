@@ -6,17 +6,21 @@ materialization come next; the manifest is already the review/rollback unit.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
+import shutil
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from videoagent.config import Settings
 from videoagent.errors import AppError
-from videoagent.models import Project, ProjectBuild
+from videoagent.models import BuildArtifact, Project, ProjectBuild, utcnow
 from videoagent.services.project_events import project_projection
 from videoagent.services.storyboards import load_storyboard
 
@@ -85,6 +89,82 @@ async def create_manifest_build(
     )
     session.add(build)
     await session.flush()
+    await session.commit()
+    await session.refresh(build)
+    return build
+
+
+async def execute_mock_build(
+    session: AsyncSession,
+    *,
+    build: ProjectBuild,
+    settings: Settings,
+) -> ProjectBuild:
+    """Materialize deterministic mock artifacts for a planned build.
+
+    The executor is deliberately small: it proves the manifest -> artifact path
+    without calling a paid provider.  A real executor can replace this while
+    keeping the same manifest and artifact contract.
+    """
+    if build.status not in {"planned", "failed"}:
+        raise AppError(
+            status_code=409,
+            code="BUILD_NOT_EXECUTABLE",
+            message="Only planned or failed builds can be executed.",
+        )
+    source = (
+        Path(__file__).resolve().parents[5]  # noqa: ASYNC240
+        / "apps"
+        / "web"
+        / "public"
+        / "media"
+        / "vlog-hero.mp4"
+    )
+    if not source.is_file():
+        build.status = "failed"
+        build.updated_at = utcnow()
+        await session.commit()
+        return build
+
+    media_dir = Path(settings.media_dir).expanduser().resolve()  # noqa: ASYNC240
+    media_dir.mkdir(parents=True, exist_ok=True)
+    artifacts: list[dict[str, object]] = []
+    shots = build.manifest.get("shots", [])
+    if not isinstance(shots, list):
+        shots = []
+    for shot in shots:
+        if not isinstance(shot, dict):
+            continue
+        shot_id = str(shot["shot_id"])
+        storage_key = f"builds/{build.id}/{shot_id}.mp4"
+        target = media_dir / storage_key
+        target.parent.mkdir(parents=True, exist_ok=True)
+        await asyncio.to_thread(shutil.copyfile, source, target)
+        content = await asyncio.to_thread(target.read_bytes)
+        checksum = hashlib.sha256(content).hexdigest()
+        artifact = BuildArtifact(
+            build_id=build.id,
+            kind="video",
+            storage_key=storage_key,
+            checksum=checksum,
+            byte_size=len(content),
+            details={"shot_id": shot_id, "mock": True},
+        )
+        session.add(artifact)
+        await session.flush()
+        artifacts.append(
+            {
+                "shot_id": shot_id,
+                "artifact_id": str(artifact.id),
+                "storage_key": storage_key,
+                "checksum": checksum,
+            }
+        )
+    manifest = dict(build.manifest)
+    manifest["artifacts"] = artifacts
+    build.manifest = manifest
+    build.status = "succeeded"
+    build.updated_at = utcnow()
     await session.commit()
     await session.refresh(build)
     return build
