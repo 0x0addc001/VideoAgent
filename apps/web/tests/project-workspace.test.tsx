@@ -40,8 +40,8 @@ describe("ProjectWorkspace", () => {
     expect(copy.character).toBe("角色");
     expect(copy.scene).toBe("场地");
     expect(copy.finalCuts).toBe("成片");
-    expect(copy.saveDirection).toBe("保存过程");
-    expect(copy.saveSettings).toBe("保存配置");
+    expect(copy.saveDirection).toBe("保存");
+    expect(copy.saveSettings).toBe("保存");
     expect(copy.open).toBe("打开");
     expect(copy.prompt).toBe("提示词");
     expect(copy.results).toBe("资产");
@@ -669,7 +669,7 @@ describe("ProjectWorkspace", () => {
     ).toBeVisible();
     expect(screen.getByText(/Saved at/)).toBeVisible();
     fireEvent.click(
-      screen.getByRole("button", { name: /^Save$/ }),
+      screen.getByTestId("save-version"),
     );
     await waitFor(() => {
       expect(

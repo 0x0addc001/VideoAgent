@@ -16,8 +16,7 @@ Documentation includes matching editions in both languages.
 
 ## Demo
 
-**Chloe Lin — Field Notes 01** is the new end-to-end demo. Six shots, one
-consistent character, three scenes, a build manifest, and a final cut.
+**Life Moment** is a demo of six shots, one consistent character, three scenes, a build manifest, and a final cut.
 
 - [Read-only project page](https://0x0addc001.github.io/VideoAgent/en/demo/)
 - [Watch or download the promotion video](docs/assets/videoagent-promo.mp4)
@@ -26,13 +25,6 @@ consistent character, three scenes, a build manifest, and a final cut.
 [![VideoAgent promotion](docs/assets/videoagent-promo-poster.jpg)](docs/assets/videoagent-promo.mp4)
 
 <video controls preload="metadata" poster="https://0x0addc001.github.io/VideoAgent/media/videoagent-promo-poster.jpg" src="https://0x0addc001.github.io/VideoAgent/media/videoagent-promo.mp4" style="max-width: 100%; border-radius: 12px;"></video>
-
-The demo uses the built-in **Chloe Lin** character. Chloe's reference images are
-selected by body framing for each shot. If a shot names Chloe, the build sends
-her reference image to the video model; the model is not asked to invent her.
-
-Character and scene photos are optional inputs. Specify them to lock identity and
-set design; leave them unspecified when you want the model to propose the look.
 
 ## Current Product
 

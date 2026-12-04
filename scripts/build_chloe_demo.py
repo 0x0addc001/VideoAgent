@@ -134,7 +134,7 @@ async def build(provider: str) -> dict:
                 await client.post(
                     "/api/v1/projects",
                     json={
-                        "title": "Chloe Lin — Field Notes 01",
+                        "title": "Life Moment",
                         "brief": (
                             "A 40-second cinematic portrait of creative director Chloe Lin. "
                             "She begins with a blank page in a blue studio, writes three words, "

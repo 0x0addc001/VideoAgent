@@ -55,6 +55,12 @@ export function DemoShowcase({ locale }: { locale: string }) {
       (asset) =>
         asset.filename.startsWith(`scene-${id}-`) &&
         asset.content_type.startsWith("image/"),
+    ) ??
+    assets.find(
+      (asset) =>
+        asset.filename.startsWith("scene-") &&
+        asset.content_type.startsWith("image/") &&
+        asset.filename.includes(id.replace("demo-scene-", "")),
     );
   const finalCut = assets.find(
     (asset) => asset.kind === "export" && asset.content_type.startsWith("video/"),
