@@ -58,4 +58,14 @@ jobs:
       - run: uv sync --dev --directory services/api
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
+      - name: Upload video preview artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: video-preview-${{ github.run_id }}
+          path: |
+            test-results/**
+            apps/web/test-results/**
+          if-no-files-found: warn
+          retention-days: 7
 
