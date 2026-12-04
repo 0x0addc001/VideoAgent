@@ -81,6 +81,7 @@ type Project = {
 type Shot = {
   id: string;
   index: number;
+  revision: number;
   name?: string | null;
   description: string;
   prompt_en: string;
@@ -103,6 +104,7 @@ type ModelRecommendation = {
 type Character = {
   id: string;
   index: number;
+  revision: number;
   name: string;
   description: string;
   prompt_en: string;
@@ -112,6 +114,7 @@ type Character = {
 type Scene = {
   id: string;
   index: number;
+  revision: number;
   name: string;
   description: string;
   location: string;
@@ -2253,6 +2256,13 @@ export function ProjectWorkspace({
     });
   }
 
+  function entityWriteHeaders(prefix: string, revision: number): Record<string, string> {
+    return {
+      "Content-Type": "application/json",
+      "If-Match": `${prefix}${revision}`,
+    };
+  }
+
   function storyboardWriteHeaders(): Record<string, string> {
     return {
       "Content-Type": "application/json",
@@ -2866,7 +2876,7 @@ export function ProjectWorkspace({
       {
         method: "PATCH",
         credentials: "include",
-        headers: storyboardWriteHeaders(),
+        headers: entityWriteHeaders("s", shot.revision),
         body: JSON.stringify(draft),
       },
     ).catch(() => null);
@@ -2897,7 +2907,7 @@ export function ProjectWorkspace({
       {
         method: "PATCH",
         credentials: "include",
-        headers: storyboardWriteHeaders(),
+        headers: entityWriteHeaders("c", character.revision),
         body: JSON.stringify(characterDraft),
       },
     ).catch(() => null);
@@ -2926,7 +2936,7 @@ export function ProjectWorkspace({
       {
         method: "PATCH",
         credentials: "include",
-        headers: storyboardWriteHeaders(),
+        headers: entityWriteHeaders("sc", scene.revision),
         body: JSON.stringify(sceneDraft),
       },
     ).catch(() => null);

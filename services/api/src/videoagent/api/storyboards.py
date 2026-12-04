@@ -45,6 +45,38 @@ def _expected_storyboard_version(if_match: str | None) -> int | None:
     return int(value)
 
 
+def _require_entity_version(
+    entity: object,
+    storyboard: object | None,
+    if_match: str | None,
+    prefix: str,
+) -> None:
+    if not if_match or if_match.strip() == "*":
+        return
+    value = if_match.strip().removeprefix("W/").strip('"')
+    if value[:1].lower() == "v":
+        _require_storyboard_version(storyboard, if_match)
+        return
+    if value.startswith(prefix) and value[len(prefix) :].isdigit():
+        expected = int(value[len(prefix) :])
+        current = getattr(entity, "revision", 0)
+        if expected != current:
+            raise AppError(
+                status_code=409,
+                code="STORYBOARD_ENTITY_CONFLICT",
+                message=(
+                    f"Entity changed (expected {prefix}{expected}, "
+                    f"current {prefix}{current}). Reload and retry."
+                ),
+            )
+        return
+    raise AppError(
+        status_code=400,
+        code="INVALID_IF_MATCH",
+        message=f"If-Match must be a storyboard or {prefix} revision ETag.",
+    )
+
+
 def _require_storyboard_version(
     storyboard: object | None,
     if_match: str | None,
@@ -148,7 +180,6 @@ async def update_shot(
 ) -> ShotRead:
     await owned_project_or_404(session, project_id, user.id)
     storyboard = await load_storyboard(session, project_id)
-    _require_storyboard_version(storyboard, if_match)
     shot = (
         next(
             (item for item in storyboard.shots if item.id == shot_id),
@@ -163,8 +194,10 @@ async def update_shot(
             code="SHOT_NOT_FOUND",
             message="The shot was not found.",
         )
+    _require_entity_version(shot, storyboard, if_match, "s")
     for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(shot, field, value)
+    shot.revision += 1
     if storyboard is not None:
         storyboard.version += 1
     await session.flush()
@@ -194,7 +227,6 @@ async def update_character(
 ) -> CharacterRead:
     await owned_project_or_404(session, project_id, user.id)
     storyboard = await load_storyboard(session, project_id)
-    _require_storyboard_version(storyboard, if_match)
     character = (
         next(
             (item for item in storyboard.characters if item.id == character_id),
@@ -209,8 +241,10 @@ async def update_character(
             code="CHARACTER_NOT_FOUND",
             message="The character was not found.",
         )
+    _require_entity_version(character, storyboard, if_match, "c")
     for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(character, field, value)
+    character.revision += 1
     if storyboard is not None:
         storyboard.version += 1
     await session.flush()
@@ -240,7 +274,6 @@ async def update_scene(
 ) -> SceneRead:
     await owned_project_or_404(session, project_id, user.id)
     storyboard = await load_storyboard(session, project_id)
-    _require_storyboard_version(storyboard, if_match)
     scene = (
         next((item for item in storyboard.scenes if item.id == scene_id), None)
         if storyboard is not None
@@ -252,8 +285,10 @@ async def update_scene(
             code="SCENE_NOT_FOUND",
             message="The scene was not found.",
         )
+    _require_entity_version(scene, storyboard, if_match, "sc")
     for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(scene, field, value)
+    scene.revision += 1
     if storyboard is not None:
         storyboard.version += 1
     await session.flush()

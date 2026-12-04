@@ -202,3 +202,57 @@ async def test_shot_patch_advances_storyboard_etag_and_rejects_stale_writer(clie
     )
     assert stale.status_code == 409
     assert stale.json()["error"]["code"] == "STORYBOARD_VERSION_CONFLICT"
+
+
+
+@pytest.mark.api
+async def test_different_shots_can_be_edited_without_false_conflicts(client):
+    assert (await register(client)).status_code == 201
+    project = await create_project(client)
+    response = await client.put(
+        f"/api/v1/projects/{project['id']}/storyboard",
+        json={
+            "shots": [
+                {
+                    "description": "First",
+                    "prompt_en": "First shot",
+                    "duration_seconds": 5,
+                    "aspect_ratio": "16:9",
+                    "generation_mode": "text_to_video",
+                },
+                {
+                    "description": "Second",
+                    "prompt_en": "Second shot",
+                    "duration_seconds": 5,
+                    "aspect_ratio": "16:9",
+                    "generation_mode": "text_to_video",
+                },
+            ]
+        },
+    )
+    assert response.status_code == 200
+    shots = response.json()["shots"]
+
+    first = await client.patch(
+        f"/api/v1/projects/{project['id']}/storyboard/shots/{shots[0]['id']}",
+        headers={"If-Match": "s1"},
+        json={"prompt_en": "First revised"},
+    )
+    assert first.status_code == 200
+    assert first.json()["revision"] == 2
+
+    second = await client.patch(
+        f"/api/v1/projects/{project['id']}/storyboard/shots/{shots[1]['id']}",
+        headers={"If-Match": "s1"},
+        json={"prompt_en": "Second revised"},
+    )
+    assert second.status_code == 200
+    assert second.json()["revision"] == 2
+
+    stale = await client.patch(
+        f"/api/v1/projects/{project['id']}/storyboard/shots/{shots[0]['id']}",
+        headers={"If-Match": "s1"},
+        json={"prompt_en": "Stale overwrite"},
+    )
+    assert stale.status_code == 409
+    assert stale.json()["error"]["code"] == "STORYBOARD_ENTITY_CONFLICT"

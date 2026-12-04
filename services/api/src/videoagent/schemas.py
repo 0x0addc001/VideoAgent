@@ -358,6 +358,7 @@ class ShotRead(BaseModel):
 
     id: UUID
     index: int
+    revision: int
     name: str | None = None
     description: str
     prompt_en: str
@@ -373,6 +374,7 @@ class CharacterRead(BaseModel):
 
     id: UUID
     index: int
+    revision: int
     name: str
     description: str
     prompt_en: str
@@ -384,6 +386,7 @@ class SceneRead(BaseModel):
 
     id: UUID
     index: int
+    revision: int
     name: str
     description: str
     location: str
