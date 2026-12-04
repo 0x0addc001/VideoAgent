@@ -1,20 +1,27 @@
+import html
 from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, status
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from videoagent.api.dependencies import get_current_user, get_session, get_settings
+from videoagent.api.dependencies import (
+    get_current_user,
+    get_session,
+    get_settings,
+    get_video_provider,
+)
 from videoagent.config import Settings
 from videoagent.errors import AppError
 from videoagent.models import BuildArtifact, User
-from videoagent.schemas import ProjectBuildList, ProjectBuildRead
+from videoagent.providers.base import VideoProvider
+from videoagent.schemas import BuildExecutionApproval, ProjectBuildList, ProjectBuildRead
 from videoagent.services.project_builds import (
     create_manifest_build,
-    execute_mock_build,
+    execute_provider_build,
     get_project_build,
     list_project_builds,
 )
@@ -66,11 +73,95 @@ async def execute_build(
     user: Annotated[User, Depends(get_current_user)],
     session: Annotated[AsyncSession, Depends(get_session)],
     settings: Annotated[Settings, Depends(get_settings)],
+    provider: Annotated[VideoProvider, Depends(get_video_provider)],
+    payload: BuildExecutionApproval,
 ) -> ProjectBuildRead:
     await owned_project_or_404(session, project_id, user.id)
+    if not payload.approved:
+        raise AppError(
+            status_code=409,
+            code="BUILD_APPROVAL_REQUIRED",
+            message="Explicit approval is required before executing a build.",
+        )
     build = await get_project_build(session, project_id=project_id, build_id=build_id)
-    build = await execute_mock_build(session, build=build, settings=settings)
+    build = await execute_provider_build(
+        session,
+        build=build,
+        provider=provider,
+        settings=settings,
+        user_id=user.id,
+    )
     return ProjectBuildRead.model_validate(build)
+
+
+@router.get("/{build_id}/preview", response_class=HTMLResponse)
+async def preview_build(
+    project_id: UUID,
+    build_id: UUID,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> HTMLResponse:
+    await owned_project_or_404(session, project_id, user.id, required_permission="view")
+    build = await get_project_build(session, project_id=project_id, build_id=build_id)
+    raw_artifacts = build.manifest.get("artifacts", [])
+    artifact_items = raw_artifacts if isinstance(raw_artifacts, list) else []
+    artifacts = {
+        str(item.get("shot_id")): item
+        for item in artifact_items
+        if isinstance(item, dict)
+    }
+    rows = []
+    raw_shots = build.manifest.get("shots", [])
+    shots = raw_shots if isinstance(raw_shots, list) else []
+    for shot in shots:
+        if not isinstance(shot, dict):
+            continue
+        shot_id = str(shot.get("shot_id", ""))
+        artifact = artifacts.get(shot_id)
+        download = (
+            f'<a href="./artifacts/{html.escape(str(artifact["artifact_id"]))}">Download MP4</a>'
+            if artifact
+            else '<span class="muted">No artifact</span>'
+        )
+        rows.append(
+            "<tr>"
+            f"<td>{html.escape(str(shot.get('index', '')))}</td>"
+            f"<td><code>{html.escape(shot_id)}</code></td>"
+            f"<td>{html.escape(str(shot.get('cache_key', ''))[:16])}…</td>"
+            f"<td>{html.escape(str(shot.get('duration_seconds', '')))}s</td>"
+            f"<td>{html.escape(str(shot.get('aspect_ratio', '')))}</td>"
+            f"<td>{download}</td>"
+            "</tr>"
+        )
+    error = build.manifest.get("error")
+    error_html = f'<p class="error">{html.escape(str(error))}</p>' if error else ""
+    page = f"""<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Build {html.escape(str(build.id))}</title>
+<style>
+body {{
+  font-family: system-ui, sans-serif;
+  max-width: 1100px;
+  margin: 40px auto;
+  padding: 0 20px;
+  background: #f7f4e9;
+  color: #1c1a16;
+}}
+table {{ border-collapse: collapse; width: 100%; background: #fff; }}
+th, td {{ padding: 10px; border-bottom: 1px solid #ddd; text-align: left; }}
+code {{ font-size: 12px; }}
+.muted {{ color: #777; }}
+.error {{ padding: 12px; background: #fee; color: #a00; }}
+</style>
+<h1>Build preview</h1>
+<p>Status: <strong>{html.escape(build.status)}</strong> · project seq {build.project_seq}
+· storyboard v{build.storyboard_version}</p>
+{error_html}
+<table>
+<thead><tr><th>#</th><th>Shot</th><th>Cache key</th>
+<th>Duration</th><th>Ratio</th><th>Artifact</th></tr></thead>
+<tbody>{''.join(rows)}</tbody></table>
+</html>"""
+    return HTMLResponse(page)
 
 
 @router.get("/{build_id}/artifacts/{artifact_id}")

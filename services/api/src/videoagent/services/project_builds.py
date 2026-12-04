@@ -10,17 +10,22 @@ import asyncio
 import hashlib
 import json
 import shutil
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote, urlparse
 from uuid import UUID
 
+import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from videoagent.config import Settings
 from videoagent.errors import AppError
-from videoagent.models import BuildArtifact, Project, ProjectBuild, utcnow
+from videoagent.models import BuildArtifact, Project, ProjectBuild, Shot, utcnow
+from videoagent.providers.base import GenerationRequest, VideoProvider
+from videoagent.services.credits import refund_credits, reserve_credits
 from videoagent.services.project_events import project_projection
 from videoagent.services.storyboards import load_storyboard
 
@@ -94,75 +99,160 @@ async def create_manifest_build(
     return build
 
 
-async def execute_mock_build(
+async def _copy_result(
+    *,
+    result_url: str,
+    target: Path,
+    settings: Settings,
+) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if result_url.startswith("mock://"):
+        source = (
+            Path(__file__).resolve().parents[5]  # noqa: ASYNC240
+            / "apps"
+            / "web"
+            / "public"
+            / "media"
+            / "vlog-hero.mp4"
+        )
+        await asyncio.to_thread(shutil.copyfile, source, target)
+        return
+    if result_url.startswith("file://"):
+        source = Path(unquote(result_url[7:])).expanduser()  # noqa: ASYNC240
+        if not source.is_file():
+            raise RuntimeError("Provider result file is missing.")
+        await asyncio.to_thread(shutil.copyfile, source, target)
+        return
+    parsed = urlparse(result_url)
+    if parsed.scheme not in {"http", "https"}:
+        raise RuntimeError("Provider returned an unsupported result URL.")
+    async with (
+        httpx.AsyncClient(follow_redirects=True, timeout=120) as client,
+        client.stream("GET", result_url) as response,
+    ):
+        response.raise_for_status()
+        size = 0
+        with target.open("wb") as file:
+            async for chunk in response.aiter_bytes():
+                size += len(chunk)
+                if size > settings.max_upload_bytes:
+                    raise RuntimeError("Provider result is too large.")
+                file.write(chunk)
+
+
+async def execute_provider_build(
     session: AsyncSession,
     *,
     build: ProjectBuild,
+    provider: VideoProvider,
     settings: Settings,
+    user_id: UUID,
 ) -> ProjectBuild:
-    """Materialize deterministic mock artifacts for a planned build.
-
-    The executor is deliberately small: it proves the manifest -> artifact path
-    without calling a paid provider.  A real executor can replace this while
-    keeping the same manifest and artifact contract.
-    """
+    """Execute every manifest shot through the configured video provider."""
     if build.status not in {"planned", "failed"}:
         raise AppError(
             status_code=409,
             code="BUILD_NOT_EXECUTABLE",
             message="Only planned or failed builds can be executed.",
         )
-    source = (
-        Path(__file__).resolve().parents[5]  # noqa: ASYNC240
-        / "apps"
-        / "web"
-        / "public"
-        / "media"
-        / "vlog-hero.mp4"
-    )
-    if not source.is_file():
-        build.status = "failed"
-        build.updated_at = utcnow()
-        await session.commit()
-        return build
-
-    media_dir = Path(settings.media_dir).expanduser().resolve()  # noqa: ASYNC240
-    media_dir.mkdir(parents=True, exist_ok=True)
-    artifacts: list[dict[str, object]] = []
     shots = build.manifest.get("shots", [])
     if not isinstance(shots, list):
         shots = []
-    for shot in shots:
-        if not isinstance(shot, dict):
+    raw_artifacts = build.manifest.get("artifacts", [])
+    artifacts: list[dict[str, object]] = (
+        [item for item in raw_artifacts if isinstance(item, dict)]
+        if isinstance(raw_artifacts, list)
+        else []
+    )
+    media_dir = Path(settings.media_dir).expanduser().resolve()  # noqa: ASYNC240
+    media_dir.mkdir(parents=True, exist_ok=True)
+
+    for item in shots:
+        if not isinstance(item, dict) or not item.get("shot_id"):
             continue
-        shot_id = str(shot["shot_id"])
-        storage_key = f"builds/{build.id}/{shot_id}.mp4"
-        target = media_dir / storage_key
-        target.parent.mkdir(parents=True, exist_ok=True)
-        await asyncio.to_thread(shutil.copyfile, source, target)
-        content = await asyncio.to_thread(target.read_bytes)
-        checksum = hashlib.sha256(content).hexdigest()
-        artifact = BuildArtifact(
-            build_id=build.id,
-            kind="video",
-            storage_key=storage_key,
-            checksum=checksum,
-            byte_size=len(content),
-            details={"shot_id": shot_id, "mock": True},
+        shot = await session.get(Shot, UUID(str(item["shot_id"])))
+        if shot is None:
+            build.status = "failed"
+            build.manifest = {**build.manifest, "error": "A manifest shot no longer exists."}
+            build.updated_at = utcnow()
+            await session.commit()
+            return build
+        request = GenerationRequest(
+            shot_id=shot.id,
+            prompt=shot.prompt_en,
+            duration_seconds=shot.duration_seconds,
+            aspect_ratio=shot.aspect_ratio,
+            generation_mode=shot.generation_mode,
         )
-        session.add(artifact)
-        await session.flush()
-        artifacts.append(
-            {
-                "shot_id": shot_id,
-                "artifact_id": str(artifact.id),
-                "storage_key": storage_key,
-                "checksum": checksum,
+        estimate = await provider.estimate(request)
+        reference_id = f"build:{build.id}:{shot.id}"
+        await reserve_credits(
+            session,
+            user_id=user_id,
+            amount=estimate.credits,
+            reference_id=reference_id,
+            settings=settings,
+        )
+        try:
+            provider_job = await provider.submit(request)
+            deadline = time.monotonic() + settings.video_build_timeout_seconds
+            while provider_job.status not in {"succeeded", "failed", "cancelled"}:
+                if time.monotonic() >= deadline:
+                    raise RuntimeError("Provider build timed out.")
+                await asyncio.sleep(settings.video_build_poll_seconds)
+                provider_job = await provider.status(provider_job.task_id)
+            if provider_job.status != "succeeded" or not provider_job.result_url:
+                raise RuntimeError(
+                    f"Provider finished with status {provider_job.status} and no result."
+                )
+            target = media_dir / f"builds/{build.id}/{shot.id}.mp4"
+            await _copy_result(
+                result_url=provider_job.result_url,
+                target=target,
+                settings=settings,
+            )
+            content = await asyncio.to_thread(target.read_bytes)
+            artifact = BuildArtifact(
+                build_id=build.id,
+                kind="video",
+                storage_key=f"builds/{build.id}/{shot.id}.mp4",
+                checksum=hashlib.sha256(content).hexdigest(),
+                byte_size=len(content),
+                details={
+                    "shot_id": str(shot.id),
+                    "provider": provider_job.provider,
+                    "provider_task_id": provider_job.task_id,
+                },
+            )
+            session.add(artifact)
+            await session.flush()
+            artifacts.append(
+                {
+                    "shot_id": str(shot.id),
+                    "artifact_id": str(artifact.id),
+                    "storage_key": artifact.storage_key,
+                    "checksum": artifact.checksum,
+                }
+            )
+            shot.status = "completed"
+        except Exception as exc:
+            await refund_credits(
+                session,
+                user_id=user_id,
+                reference_id=reference_id,
+                settings=settings,
+            )
+            build.status = "failed"
+            build.manifest = {
+                **build.manifest,
+                "artifacts": artifacts,
+                "error": str(exc)[:500],
             }
-        )
-    manifest = dict(build.manifest)
-    manifest["artifacts"] = artifacts
-    build.manifest = manifest
+            build.updated_at = utcnow()
+            await session.commit()
+            return build
+
+    build.manifest = {**build.manifest, "artifacts": artifacts}
     build.status = "succeeded"
     build.updated_at = utcnow()
     await session.commit()

@@ -467,6 +467,10 @@ class ProjectSnapshotList(BaseModel):
     items: list[ProjectSnapshotRead]
 
 
+class BuildExecutionApproval(BaseModel):
+    approved: bool = False
+
+
 class ProjectBuildRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

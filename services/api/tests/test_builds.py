@@ -88,7 +88,8 @@ async def test_planned_build_executes_into_artifacts(client):
     build = (await client.post(f"/api/v1/projects/{project['id']}/builds")).json()
 
     executed = await client.post(
-        f"/api/v1/projects/{project['id']}/builds/{build['id']}/execute"
+        f"/api/v1/projects/{project['id']}/builds/{build['id']}/execute",
+        json={"approved": True},
     )
     assert executed.status_code == 200
     body = executed.json()
@@ -104,7 +105,10 @@ async def test_build_artifact_can_be_downloaded(client):
     project = data["project"]
     build = (await client.post(f"/api/v1/projects/{project['id']}/builds")).json()
     executed = (
-        await client.post(f"/api/v1/projects/{project['id']}/builds/{build['id']}/execute")
+        await client.post(
+            f"/api/v1/projects/{project['id']}/builds/{build['id']}/execute",
+            json={"approved": True},
+        )
     ).json()
     artifact_id = executed["manifest"]["artifacts"][0]["artifact_id"]
 
@@ -114,3 +118,37 @@ async def test_build_artifact_can_be_downloaded(client):
     assert response.status_code == 200
     assert response.headers["content-type"] == "video/mp4"
     assert len(response.content) > 0
+
+
+
+@pytest.mark.api
+async def test_build_execution_requires_explicit_approval(client):
+    data = await setup_project(client)
+    project = data["project"]
+    build = (await client.post(f"/api/v1/projects/{project['id']}/builds")).json()
+
+    response = await client.post(
+        f"/api/v1/projects/{project['id']}/builds/{build['id']}/execute",
+        json={"approved": False},
+    )
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "BUILD_APPROVAL_REQUIRED"
+
+
+@pytest.mark.api
+async def test_build_preview_lists_shots_and_artifacts(client):
+    data = await setup_project(client)
+    project = data["project"]
+    build = (await client.post(f"/api/v1/projects/{project['id']}/builds")).json()
+    await client.post(
+        f"/api/v1/projects/{project['id']}/builds/{build['id']}/execute",
+        json={"approved": True},
+    )
+
+    response = await client.get(
+        f"/api/v1/projects/{project['id']}/builds/{build['id']}/preview"
+    )
+    assert response.status_code == 200
+    assert "Build preview" in response.text
+    assert "Download MP4" in response.text
+    assert response.text.count("Download MP4") == 2

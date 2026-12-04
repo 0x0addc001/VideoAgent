@@ -79,6 +79,8 @@ class Settings(BaseSettings):
     comfyui_credits_per_second: int = Field(default=2, ge=1, le=1000)
     comfyui_default_fps: int = Field(default=16, ge=1, le=60)
     comfyui_default_negative_prompt: str = ""
+    video_build_timeout_seconds: int = Field(default=1800, ge=30, le=7200)
+    video_build_poll_seconds: int = Field(default=3, ge=1, le=60)
     kling_backend: str = "cli"
     kling_cli_command: str = "kling"
     kling_cli_timeout_seconds: int = Field(default=180, ge=10, le=1800)
