@@ -226,6 +226,63 @@ async def _shot_references(
     return list(assets)
 
 
+def _reference_percentage(prompt: str) -> int:
+    lower = prompt.lower()
+    if any(word in lower for word in ("close-up", "closeup", "macro", "portrait", "face")):
+        return 50
+    if any(word in lower for word in ("medium", "waist", "upper body", "three-quarter", "bust")):
+        return 75
+    return 100
+
+
+async def _auto_character_reference(
+    session: AsyncSession,
+    *,
+    project_id: UUID,
+    prompt: str,
+) -> Asset | None:
+    storyboard = await load_storyboard(session, project_id)
+    if storyboard is None:
+        return None
+    prompt_lower = prompt.lower()
+    character = next(
+        (
+            item
+            for item in storyboard.characters
+            if item.name.lower() in prompt_lower
+            or item.name.split()[0].lower() in prompt_lower
+        ),
+        None,
+    )
+    if character is None:
+        return None
+    assets = list(
+        await session.scalars(
+            select(Asset).where(
+                Asset.project_id == project_id,
+                Asset.deleted_at.is_(None),
+                Asset.filename.like(f"character-{character.id}-%"),
+                Asset.content_type.like("image/%"),
+            )
+        )
+    )
+    if not assets:
+        raise AppError(
+            status_code=422,
+            code="CHARACTER_REFERENCE_REQUIRED",
+            message=f"No reference image is available for {character.name}.",
+        )
+    target = _reference_percentage(prompt)
+
+    def percentage(asset: Asset) -> int:
+        import re
+
+        match = re.search(r"-(\d{2,3})(?:%|\.)", asset.filename)
+        return int(match.group(1)) if match else 75
+
+    return min(assets, key=lambda asset: abs(percentage(asset) - target))
+
+
 def _execution_cache_key(
     *,
     content_key: str,
@@ -293,6 +350,13 @@ async def execute_provider_build(
             await session.commit()
             return build
         references = await _shot_references(session, shot_id=shot.id)
+        auto_reference = await _auto_character_reference(
+            session,
+            project_id=build.project_id,
+            prompt=f"{shot.description} {shot.prompt_en}",
+        )
+        if auto_reference is not None and all(item.id != auto_reference.id for item in references):
+            references.append(auto_reference)
         reference_paths = [str(await asset_file(asset, settings)) for asset in references]
         reference_images = [
             path
@@ -359,6 +423,7 @@ async def execute_provider_build(
                     "storage_key": artifact.storage_key,
                     "checksum": artifact.checksum,
                     "cache_hit": True,
+                    "reference_checksums": sorted(asset.checksum for asset in references),
                 }
             )
             shot.status = "completed"
@@ -431,6 +496,7 @@ async def execute_provider_build(
                     "storage_key": artifact.storage_key,
                     "checksum": artifact.checksum,
                     "cache_hit": False,
+                    "reference_checksums": sorted(asset.checksum for asset in references),
                 }
             )
             shot.status = "completed"

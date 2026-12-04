@@ -47,3 +47,50 @@ async def test_chloe_can_be_added_without_uploading_files(client):
         "project.created",
         "storyboard.replaced",
     ]
+
+
+@pytest.mark.api
+async def test_chloe_reference_is_automatically_sent_for_a_mentioned_shot(client):
+    assert (await register(client)).status_code == 201
+    project = (
+        await client.post(
+            "/api/v1/projects",
+            json={"title": "Chloe reference", "brief": "A character film"},
+        )
+    ).json()
+    applied = (
+        await client.post(f"/api/v1/projects/{project['id']}/characters/from-template")
+    ).json()
+    wide_asset = next(
+        asset for asset in applied["assets"] if "chloe-100" in asset["filename"]
+    )
+    storyboard = await client.put(
+        f"/api/v1/projects/{project['id']}/storyboard",
+        json={
+            "characters": [
+                {
+                    "name": "Chloe Lin",
+                    "description": "Chloe Lin",
+                    "prompt_en": "Chloe Lin",
+                }
+            ],
+            "shots": [
+                {
+                    "description": "Chloe walks through a wide city alley",
+                    "prompt_en": "Chloe Lin walks through a wide city alley, full body",
+                    "duration_seconds": 5,
+                    "aspect_ratio": "16:9",
+                    "generation_mode": "image_to_video",
+                }
+            ],
+        },
+    )
+    assert storyboard.status_code == 200
+    build = (await client.post(f"/api/v1/projects/{project['id']}/builds")).json()
+    executed = await client.post(
+        f"/api/v1/projects/{project['id']}/builds/{build['id']}/execute",
+        json={"approved": True},
+    )
+    assert executed.status_code == 200
+    references = executed.json()["manifest"]["artifacts"][0]["reference_checksums"]
+    assert wide_asset["checksum"] in references
