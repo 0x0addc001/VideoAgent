@@ -15,6 +15,7 @@ from videoagent.models import (
     Scene,
     Shot,
     Storyboard,
+    utcnow,
 )
 from videoagent.schemas import CharacterInput, SceneInput, ShotInput, StoryboardRead
 from videoagent.services.naming import (
@@ -132,7 +133,7 @@ async def replace_storyboard(
         session.add(storyboard)
         await session.flush()
     else:
-        storyboard.version += 1
+        storyboard.updated_at = utcnow()
         await session.flush()
 
     existing_shots = list(
@@ -290,7 +291,7 @@ async def reorder_storyboard(
     await session.flush()
     for position, shot_id in enumerate(shot_ids):
         shots_by_id[shot_id].index = position
-    storyboard.version += 1
+    storyboard.updated_at = utcnow()
     await session.flush()
 
     reordered = await load_storyboard(session, project_id)

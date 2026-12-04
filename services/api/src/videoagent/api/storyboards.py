@@ -3,10 +3,11 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Response
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.exc import StaleDataError
 
 from videoagent.api.dependencies import get_current_user, get_session
 from videoagent.errors import AppError
-from videoagent.models import User
+from videoagent.models import User, utcnow
 from videoagent.schemas import (
     CharacterRead,
     CharacterUpdate,
@@ -27,6 +28,18 @@ from videoagent.services.storyboards import reorder_storyboard as reorder_storyb
 from videoagent.services.storyboards import replace_storyboard as replace_storyboard_service
 
 router = APIRouter(prefix="/projects/{project_id}/storyboard", tags=["storyboards"])
+
+
+async def _commit_with_conflict(session: AsyncSession) -> None:
+    try:
+        await session.commit()
+    except StaleDataError as exc:
+        await session.rollback()
+        raise AppError(
+            status_code=409,
+            code="STORYBOARD_VERSION_CONFLICT",
+            message="This storyboard changed while saving. Reload and retry.",
+        ) from exc
 
 
 def _expected_storyboard_version(if_match: str | None) -> int | None:
@@ -140,7 +153,7 @@ async def replace_storyboard(
         payload.scenes,
         actor_id=user.id,
     )
-    await session.commit()
+    await _commit_with_conflict(session)
     response.headers["ETag"] = f'"v{storyboard.version}"'
     return StoryboardRead.model_validate(storyboard)
 
@@ -163,7 +176,7 @@ async def reorder_storyboard(
         payload.shot_ids,
         actor_id=user.id,
     )
-    await session.commit()
+    await _commit_with_conflict(session)
     response.headers["ETag"] = f'"v{storyboard.version}"'
     return StoryboardRead.model_validate(storyboard)
 
@@ -197,9 +210,8 @@ async def update_shot(
     _require_entity_version(shot, storyboard, if_match, "s")
     for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(shot, field, value)
-    shot.revision += 1
     if storyboard is not None:
-        storyboard.version += 1
+        storyboard.updated_at = utcnow()
     await session.flush()
     saved = await load_storyboard(session, project_id)
     if saved is not None:
@@ -209,7 +221,7 @@ async def update_shot(
             storyboard=saved,
             actor_id=user.id,
         )
-    await session.commit()
+    await _commit_with_conflict(session)
     await session.refresh(shot)
     response.headers["ETag"] = f'"v{saved.version if saved is not None else 0}"'
     return ShotRead.model_validate(shot)
@@ -244,9 +256,8 @@ async def update_character(
     _require_entity_version(character, storyboard, if_match, "c")
     for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(character, field, value)
-    character.revision += 1
     if storyboard is not None:
-        storyboard.version += 1
+        storyboard.updated_at = utcnow()
     await session.flush()
     saved = await load_storyboard(session, project_id)
     if saved is not None:
@@ -256,7 +267,7 @@ async def update_character(
             storyboard=saved,
             actor_id=user.id,
         )
-    await session.commit()
+    await _commit_with_conflict(session)
     await session.refresh(character)
     response.headers["ETag"] = f'"v{saved.version if saved is not None else 0}"'
     return CharacterRead.model_validate(character)
@@ -288,9 +299,8 @@ async def update_scene(
     _require_entity_version(scene, storyboard, if_match, "sc")
     for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(scene, field, value)
-    scene.revision += 1
     if storyboard is not None:
-        storyboard.version += 1
+        storyboard.updated_at = utcnow()
     await session.flush()
     saved = await load_storyboard(session, project_id)
     if saved is not None:
@@ -300,7 +310,7 @@ async def update_scene(
             storyboard=saved,
             actor_id=user.id,
         )
-    await session.commit()
+    await _commit_with_conflict(session)
     await session.refresh(scene)
     response.headers["ETag"] = f'"v{saved.version if saved is not None else 0}"'
     return SceneRead.model_validate(scene)
