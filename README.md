@@ -21,8 +21,6 @@ Documentation includes matching editions in both languages.
 
 **[▶ Watch the promotion on YouTube](https://youtu.be/AdAedW25CkQ)**
 
-<iframe width="100%" height="480" src="https://www.youtube.com/embed/AdAedW25CkQ" title="VideoAgent promo" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen style="max-width: 100%; border: 0; border-radius: 12px; aspect-ratio: 16 / 9;"></iframe>
-
 ## Current Product
 
 - Agent-led directing workflow for editable settings, outline, script,
