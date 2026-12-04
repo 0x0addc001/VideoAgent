@@ -149,7 +149,7 @@ async def execute_provider_build(
     user_id: UUID,
 ) -> ProjectBuild:
     """Execute every manifest shot through the configured video provider."""
-    if build.status not in {"planned", "failed"}:
+    if build.status not in {"planned", "failed", "queued"}:
         raise AppError(
             status_code=409,
             code="BUILD_NOT_EXECUTABLE",

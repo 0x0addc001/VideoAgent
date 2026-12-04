@@ -4,10 +4,11 @@ from uuid import UUID
 
 from videoagent.config import get_settings
 from videoagent.db import Database
-from videoagent.models import GenerationJob, Project, User
+from videoagent.models import GenerationJob, Project, ProjectBuild, User, utcnow
 from videoagent.providers.factory import build_video_provider
 from videoagent.providers.oauth import build_kling_oauth_gateway
 from videoagent.services.generation_jobs import refresh_generation_job
+from videoagent.services.project_builds import execute_provider_build
 from videoagent.services.provider_resolver import resolve_video_provider
 from videoagent.workers.celery_app import celery_app
 
@@ -53,3 +54,48 @@ def poll_generation_job(self: Any, job_id: str) -> str:
         120,
     )
     raise self.retry(countdown=countdown)
+
+
+async def _execute_project_build(build_id: UUID, user_id: UUID) -> str:
+    settings = get_settings()
+    database = Database(settings)
+    provider = build_video_provider(settings)
+    try:
+        async with database.session() as session:
+            build = await session.get(ProjectBuild, build_id)
+            user = await session.get(User, user_id)
+            if build is None or user is None:
+                return "missing"
+            if provider.name == "kling":
+                provider = await resolve_video_provider(
+                    session,
+                    user=user,
+                    settings=settings,
+                    gateway=build_kling_oauth_gateway(settings),
+                    allow_mock=False,
+                )
+            try:
+                await execute_provider_build(
+                    session,
+                    build=build,
+                    provider=provider,
+                    settings=settings,
+                    user_id=user_id,
+                )
+            except Exception as exc:
+                build.status = "failed"
+                build.manifest = {**build.manifest, "error": str(exc)[:500]}
+                build.updated_at = utcnow()
+                await session.commit()
+            return build.status
+    finally:
+        await database.dispose()
+
+
+@celery_app.task(  # type: ignore[untyped-decorator]
+    bind=True,
+    name="videoagent.execute_project_build",
+    max_retries=0,
+)
+def execute_project_build(self: Any, build_id: str, user_id: str) -> str:
+    return asyncio.run(_execute_project_build(UUID(build_id), UUID(user_id)))

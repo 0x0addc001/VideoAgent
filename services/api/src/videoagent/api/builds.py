@@ -84,6 +84,19 @@ async def execute_build(
             message="Explicit approval is required before executing a build.",
         )
     build = await get_project_build(session, project_id=project_id, build_id=build_id)
+    if settings.celery_enabled:
+        build.status = "queued"
+        await session.commit()
+        await session.refresh(build)
+        try:
+            from videoagent.workers.tasks import execute_project_build
+
+            execute_project_build.delay(str(build.id), str(user.id))
+        except Exception as exc:
+            build.status = "failed"
+            build.manifest = {**build.manifest, "error": f"Could not enqueue build: {exc}"}
+            await session.commit()
+        return ProjectBuildRead.model_validate(build)
     build = await execute_provider_build(
         session,
         build=build,

@@ -2109,6 +2109,7 @@ export function ProjectWorkspace({
   }, []);
   const [storyboard, setStoryboard] = useState<Storyboard | null>(null);
   const [storyboardEtag, setStoryboardEtag] = useState<string | null>(null);
+  const [latestBuildId, setLatestBuildId] = useState<string | null>(null);
   const [storyboardVersions, setStoryboardVersions] = useState<
     StoryboardVersion[]
   >([]);
@@ -2296,6 +2297,7 @@ export function ProjectWorkspace({
           workspaceResponse,
           workflowResponse,
           versionsResponse,
+          buildsResponse,
         ] = await Promise.all([
           fetch(`${API_BASE_URL}/projects/${projectId}`, { credentials: "include" }),
           fetch(`${API_BASE_URL}/projects/${projectId}/storyboard`, {
@@ -2312,6 +2314,9 @@ export function ProjectWorkspace({
             credentials: "include",
           }),
           optionalFetch(`${API_BASE_URL}/projects/${projectId}/versions`, {
+            credentials: "include",
+          }),
+          optionalFetch(`${API_BASE_URL}/projects/${projectId}/builds`, {
             credentials: "include",
           }),
         ]);
@@ -2366,6 +2371,12 @@ export function ProjectWorkspace({
           ).items;
           setStoryboardVersions(versions);
           setSavedAt(versions[0]?.created_at ?? null);
+        }
+        if (buildsResponse?.ok) {
+          const builds = (
+            (await buildsResponse.json()) as { items: Array<{ id: string }> }
+          ).items;
+          setLatestBuildId(builds[0]?.id ?? null);
         }
         const hashQuery = window.location.hash.split("?", 2)[1] ?? "";
         const shouldStart =
@@ -4369,6 +4380,16 @@ export function ProjectWorkspace({
                     ? `${copy.savedAt} ${formatSavedTime(savedAt)}`
                     : copy.notSaved}
                 </span>
+                {latestBuildId ? (
+                  <a
+                    className="flex items-center gap-1.5 rounded-lg border border-white/[0.1] px-3 py-2 text-[12px] font-medium text-white/62 hover:border-[#1677ff]/35 hover:text-white"
+                    href={`${API_BASE_URL}/projects/${projectId}/builds/${latestBuildId}/preview`}
+                    rel="noreferrer"
+                    target="_blank"
+                  >
+                    {locale.startsWith("zh") ? "构建预览" : "Build preview"}
+                  </a>
+                ) : null}
                 {canEdit ? (
                   <button
                     className="flex items-center gap-1.5 rounded-lg border border-white/[0.1] px-3 py-2 text-[12px] font-medium text-white/62 hover:border-[#1677ff]/35 hover:text-white disabled:opacity-35"
