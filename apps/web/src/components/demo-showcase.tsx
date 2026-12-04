@@ -8,6 +8,7 @@ type DemoAsset = {
   content_type: string;
   kind: string;
   shot_id: string | null;
+  thumb?: string;
 };
 type DemoCharacter = { id: string; name: string; description: string };
 type DemoScene = { id: string; name: string; location: string; description: string };
@@ -64,7 +65,11 @@ export function DemoShowcase({ locale }: { locale: string }) {
     asset.content_type.startsWith("video/")
       ? `${demoBase}/demo/final-cut.mp4`
       : `${demoBase}/demo/media/${asset.id}.jpg`;
-  const thumb = (id: string) => `${demoBase}/demo/media/${id}.jpg`;
+  const thumb = (value: string | DemoAsset) => {
+    const asset = typeof value === "string" ? assets.find((item) => item.id === value) : value;
+    const path = asset?.thumb?.replace(/^media\//, "") ?? `${asset?.id ?? value}.jpg`;
+    return `${demoBase}/demo/media/${path}`;
+  };
 
   return (
     <main className="min-h-screen bg-[#080807] px-5 py-8 text-white sm:px-10">
@@ -108,7 +113,7 @@ export function DemoShowcase({ locale }: { locale: string }) {
               return (
                 <article className="flex gap-3 rounded-xl border border-white/10 p-3" key={character.id}>
                   {image ? (
-                    <img alt={character.name} className="h-20 w-16 rounded-lg object-cover" src={thumb(image.id)} />
+                    <img alt={character.name} className="h-20 w-16 rounded-lg object-cover" src={thumb(image)} />
                   ) : null}
                   <div>
                     <p className="text-[13px] font-medium text-white/85">{character.name}</p>
@@ -125,7 +130,7 @@ export function DemoShowcase({ locale }: { locale: string }) {
               return (
                 <article className="flex gap-3 rounded-xl border border-white/10 p-3" key={scene.id}>
                   {image ? (
-                    <img alt={scene.name} className="h-20 w-16 rounded-lg object-cover" src={thumb(image.id)} />
+                    <img alt={scene.name} className="h-20 w-16 rounded-lg object-cover" src={thumb(image)} />
                   ) : null}
                   <div>
                     <p className="text-[13px] font-medium text-white/85">{scene.name}</p>
@@ -159,7 +164,7 @@ export function DemoShowcase({ locale }: { locale: string }) {
                       target="_blank"
                       rel="noreferrer"
                     >
-                      <img alt={take.filename} className="h-full w-full object-cover" src={thumb(take.id)} />
+                      <img alt={take.filename} className="h-full w-full object-cover" src={thumb(take)} />
                       <span className="absolute bottom-1 left-1 rounded bg-black/65 px-1 text-[10px] text-white/80">
                         {index + 1}
                       </span>
@@ -177,7 +182,7 @@ export function DemoShowcase({ locale }: { locale: string }) {
             <video
               className="w-full rounded-xl border border-white/10"
               controls
-              poster={thumb(finalCut.id)}
+              poster={thumb(finalCut)}
               preload="metadata"
               src={fullContent(finalCut)}
             />

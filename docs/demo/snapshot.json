@@ -187,7 +187,7 @@
       "content_type": "video/mp4",
       "filename": "chloe-field-notes-01.mp4",
       "shot_id": null,
-      "thumb": "media/ff0687b3-3f86-4ff0-a120-fd92586554e7.jpg"
+      "thumb": "media/demo-final-cut.jpg"
     },
     {
       "id": "demo-cover",
@@ -195,7 +195,31 @@
       "content_type": "image/jpeg",
       "filename": "chloe-field-notes-cover.jpg",
       "shot_id": null,
-      "thumb": "media/ff0687b3-3f86-4ff0-a120-fd92586554e7.jpg"
+      "thumb": "media/demo-cover.jpg"
+    },
+    {
+      "id": "demo-scene-studio-image",
+      "kind": "generated",
+      "content_type": "image/jpeg",
+      "filename": "scene-demo-scene-studio-studio.jpg",
+      "shot_id": null,
+      "thumb": "media/scene-studio.jpg"
+    },
+    {
+      "id": "demo-scene-alley-image",
+      "kind": "generated",
+      "content_type": "image/jpeg",
+      "filename": "scene-demo-scene-alley-alley.jpg",
+      "shot_id": null,
+      "thumb": "media/scene-alley.jpg"
+    },
+    {
+      "id": "demo-scene-rooftop-image",
+      "kind": "generated",
+      "content_type": "image/jpeg",
+      "filename": "scene-demo-scene-rooftop-rooftop.jpg",
+      "shot_id": null,
+      "thumb": "media/scene-rooftop.jpg"
     }
   ],
   "versions": [
