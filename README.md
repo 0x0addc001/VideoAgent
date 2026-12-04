@@ -1,8 +1,10 @@
 # VideoAgent
 
-VideoAgent is an AI video creation workspace. It treats the user as the director:
-describe an idea, shape the direction with an agent, generate controlled visual
-resources, review the final cut, and deliver or share the result.
+**VideoAgent — build video like software.**
+
+VideoAgent is an AI video engineering workspace. Turn a brief into a versioned
+project, shape the storyboard with an agent, build shots through a provider,
+review diffs and cache hits, and deliver a final cut.
 
 The product interface is available in English and Simplified Chinese.
 Documentation includes matching editions in both languages.
@@ -14,13 +16,23 @@ Documentation includes matching editions in both languages.
 
 ## Demo
 
-[![Watch the VideoAgent promo on YouTube](docs/assets/youtube-thumbnail.jpg)](https://youtu.be/UF6rn-3OU0c)
+**Chloe Lin — Field Notes 01** is the new end-to-end demo. Six shots, one
+consistent character, three scenes, a build manifest, and a final cut.
 
-**[▶ Watch on YouTube](https://youtu.be/UF6rn-3OU0c)** · [Direct MP4](docs/assets/videoagent-promo.mp4)
+- [Read-only project page](https://0x0addc001.github.io/VideoAgent/en/demo/)
+- [Watch or download the promotion video](docs/assets/videoagent-promo.mp4)
+- [Live project homepage](https://0x0addc001.github.io/VideoAgent/)
+
+[![VideoAgent promotion](docs/assets/videoagent-promo-poster.jpg)](docs/assets/videoagent-promo.mp4)
+
 <video controls preload="metadata" poster="https://0x0addc001.github.io/VideoAgent/media/videoagent-promo-poster.jpg" src="https://0x0addc001.github.io/VideoAgent/media/videoagent-promo.mp4" style="max-width: 100%; border-radius: 12px;"></video>
 
-The same read-only demo client is published at
-[0x0addc001.github.io/VideoAgent](https://0x0addc001.github.io/VideoAgent/).
+The demo uses the built-in **Chloe Lin** character. Chloe's reference images are
+selected by body framing for each shot. If a shot names Chloe, the build sends
+her reference image to the video model; the model is not asked to invent her.
+
+Character and scene photos are optional inputs. Specify them to lock identity and
+set design; leave them unspecified when you want the model to propose the look.
 
 ## Current Product
 
@@ -53,12 +65,16 @@ The same read-only demo client is published at
 
 ![VideoAgent home](docs/assets/readme-home.jpg)
 
-### Project workspace
+### Chloe Lin demo
 
-The workspace combines project history, Direction/Vision resources, a Shot
-editor, sharing controls, and the observable Agent trace.
+A read-only project page with the character, scenes, six shot cards, and the
+generated final cut.
 
-![VideoAgent project workspace](docs/assets/readme-workspace.jpg)
+![Chloe Lin demo](docs/assets/readme-demo.jpg)
+
+### Final cut
+
+![Chloe Lin final cut](docs/assets/readme-chloe-final.jpg)
 
 ### Documentation
 
