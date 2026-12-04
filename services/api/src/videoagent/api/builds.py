@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from videoagent.api.dependencies import (
     get_current_user,
+    get_kling_gateway,
     get_session,
     get_settings,
     get_video_provider,
@@ -19,6 +20,7 @@ from videoagent.config import Settings
 from videoagent.errors import AppError
 from videoagent.models import BuildArtifact, User
 from videoagent.providers.base import VideoProvider
+from videoagent.providers.oauth import KlingOAuthGateway
 from videoagent.schemas import (
     BuildDiffRead,
     BuildExecutionApproval,
@@ -32,6 +34,7 @@ from videoagent.services.project_builds import (
     get_project_build,
     list_project_builds,
 )
+from videoagent.services.provider_resolver import resolve_project_provider
 from videoagent.services.storyboards import owned_project_or_404, project_access_permission
 
 router = APIRouter(prefix="/projects/{project_id}/builds", tags=["builds"])
@@ -81,9 +84,10 @@ async def execute_build(
     session: Annotated[AsyncSession, Depends(get_session)],
     settings: Annotated[Settings, Depends(get_settings)],
     provider: Annotated[VideoProvider, Depends(get_video_provider)],
+    gateway: Annotated[KlingOAuthGateway, Depends(get_kling_gateway)],
     payload: BuildExecutionApproval,
 ) -> ProjectBuildRead:
-    await owned_project_or_404(session, project_id, user.id)
+    project = await owned_project_or_404(session, project_id, user.id)
     if not payload.approved:
         raise AppError(
             status_code=409,
@@ -108,6 +112,14 @@ async def execute_build(
             build.manifest = {**build.manifest, "error": f"Could not enqueue build: {exc}"}
             await session.commit()
         return ProjectBuildRead.model_validate(build)
+    provider, resolved_model = await resolve_project_provider(
+        session,
+        user=user,
+        project=project,
+        settings=settings,
+        default_provider=provider,
+        gateway=gateway,
+    )
     build = await execute_provider_build(
         session,
         build=build,
@@ -115,6 +127,7 @@ async def execute_build(
         settings=settings,
         user_id=user.id,
         regenerate_shot_ids=set(payload.regenerate_shot_ids),
+        resolved_model=resolved_model,
     )
     return ProjectBuildRead.model_validate(build)
 

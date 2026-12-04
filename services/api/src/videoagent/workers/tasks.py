@@ -9,7 +9,7 @@ from videoagent.providers.factory import build_video_provider
 from videoagent.providers.oauth import build_kling_oauth_gateway
 from videoagent.services.generation_jobs import refresh_generation_job
 from videoagent.services.project_builds import execute_provider_build
-from videoagent.services.provider_resolver import resolve_video_provider
+from videoagent.services.provider_resolver import resolve_project_provider, resolve_video_provider
 from videoagent.workers.celery_app import celery_app
 
 
@@ -70,14 +70,17 @@ async def _execute_project_build(
             user = await session.get(User, user_id)
             if build is None or user is None:
                 return "missing"
-            if provider.name == "kling":
-                provider = await resolve_video_provider(
-                    session,
-                    user=user,
-                    settings=settings,
-                    gateway=build_kling_oauth_gateway(settings),
-                    allow_mock=False,
-                )
+            project = await session.get(Project, build.project_id)
+            if project is None:
+                return "missing"
+            provider, resolved_model = await resolve_project_provider(
+                session,
+                user=user,
+                project=project,
+                settings=settings,
+                default_provider=provider,
+                gateway=build_kling_oauth_gateway(settings),
+            )
             try:
                 await execute_provider_build(
                     session,
@@ -86,6 +89,7 @@ async def _execute_project_build(
                     settings=settings,
                     user_id=user_id,
                     regenerate_shot_ids=set(regenerate_shot_ids or []),
+                    resolved_model=resolved_model,
                 )
             except Exception as exc:
                 build.status = "failed"

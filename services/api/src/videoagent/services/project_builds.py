@@ -252,6 +252,7 @@ async def execute_provider_build(
     settings: Settings,
     user_id: UUID,
     regenerate_shot_ids: set[UUID] | None = None,
+    resolved_model: str | None = None,
 ) -> ProjectBuild:
     """Execute every manifest shot through the configured video provider."""
     if build.status not in {"planned", "failed", "queued"}:
@@ -272,11 +273,14 @@ async def execute_provider_build(
     media_dir = Path(settings.media_dir).expanduser().resolve()  # noqa: ASYNC240
     media_dir.mkdir(parents=True, exist_ok=True)
     project = await session.get(Project, build.project_id)
-    model_key, model_source = _project_model(
-        project,
-        provider=provider,
-        settings=settings,
-    )
+    if resolved_model:
+        model_key, model_source = resolved_model, "project"
+    else:
+        model_key, model_source = _project_model(
+            project,
+            provider=provider,
+            settings=settings,
+        )
 
     for item in shots:
         if not isinstance(item, dict) or not item.get("shot_id"):
