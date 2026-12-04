@@ -122,6 +122,12 @@ type Scene = {
   prompt_zh: string | null;
 };
 
+type InternalCharacterApply = {
+  storyboard: Storyboard;
+  character: Character;
+  assets: Asset[];
+};
+
 type ShotDraft = Pick<
   Shot,
   | "description"
@@ -2909,6 +2915,41 @@ export function ProjectWorkspace({
     return updated;
   }
 
+  async function useChloeLin() {
+    if (!project || isWorking || !canEdit) return;
+    setIsWorking(true);
+    setActionError(null);
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/projects/${project.id}/characters/from-template`,
+        { method: "POST", credentials: "include" },
+      );
+      if (!response.ok) throw new Error("internal-character-failed");
+      const payload = (await response.json()) as InternalCharacterApply;
+      setStoryboard(payload.storyboard);
+      setAssets((current) => [...payload.assets, ...current]);
+      setCharacterDraft({
+        name: payload.character.name,
+        description: payload.character.description,
+        prompt_en: payload.character.prompt_en,
+        prompt_zh: payload.character.prompt_zh,
+      });
+      setSelectedCanvas({
+        kind: "character",
+        characterId: payload.character.id,
+      });
+      setMobilePanel("canvas");
+    } catch {
+      setActionError(
+        locale.startsWith("zh")
+          ? "Chloe Lin 加载失败。"
+          : "Chloe Lin could not be loaded.",
+      );
+    } finally {
+      setIsWorking(false);
+    }
+  }
+
   async function saveCharacterDraft(
     character: Character,
   ): Promise<Character | null> {
@@ -4389,6 +4430,16 @@ export function ProjectWorkspace({
                   >
                     {locale.startsWith("zh") ? "构建预览" : "Build preview"}
                   </a>
+                ) : null}
+                {canEdit ? (
+                  <button
+                    className="flex items-center gap-1.5 rounded-lg border border-white/[0.1] px-3 py-2 text-[12px] font-medium text-white/62 hover:border-[#1677ff]/35 hover:text-white disabled:opacity-35"
+                    disabled={isWorking}
+                    onClick={() => void useChloeLin()}
+                    type="button"
+                  >
+                    {locale.startsWith("zh") ? "使用 Chloe Lin" : "Use Chloe Lin"}
+                  </button>
                 ) : null}
                 {canEdit ? (
                   <button

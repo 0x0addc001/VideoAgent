@@ -471,6 +471,13 @@ class BuildExecutionApproval(BaseModel):
     approved: bool = False
 
 
+class InternalCharacterRead(BaseModel):
+    id: str
+    name: str
+    description: str
+    prompt_en: str
+
+
 class ProjectBuildRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -635,6 +642,12 @@ class AssetRead(BaseModel):
 
 class AssetList(BaseModel):
     items: list[AssetRead]
+
+
+class InternalCharacterApplyRead(BaseModel):
+    storyboard: StoryboardRead
+    character: CharacterRead
+    assets: list[AssetRead]
 
 
 class AssetUpdate(BaseModel):
