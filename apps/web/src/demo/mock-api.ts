@@ -9,10 +9,12 @@ const BASE_PATH =
 const ORIGIN = typeof window !== "undefined" ? window.location.origin : "";
 const BASE = `${ORIGIN}${BASE_PATH}`;
 
-function assetUrl(id: string, filename: string, contentType: string) {
-  return contentType.startsWith("video/")
-    ? `${BASE}/demo/final-cut.mp4`
-    : `${BASE}/demo/media/${id}.jpg`;
+function assetUrl(asset: (typeof snapshot.assets)[number]) {
+  if (asset.content_type.startsWith("video/")) {
+    return `${BASE}/demo/final-cut.mp4`;
+  }
+  const relative = asset.thumb ?? `media/${asset.id}.jpg`;
+  return `${BASE}/demo/${relative}`;
 }
 
 function project() {
@@ -88,8 +90,8 @@ function assets() {
     byte_size: 1024,
     checksum: "demo",
     permission: "private",
-    content_url: assetUrl(asset.id, asset.filename, asset.content_type),
-    thumbnail_url: `${BASE}/demo/media/${asset.id}.jpg`,
+    content_url: assetUrl(asset),
+    thumbnail_url: `${BASE}/demo/${asset.thumb ?? `media/${asset.id}.jpg`}`,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   }));
