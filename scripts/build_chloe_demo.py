@@ -150,6 +150,26 @@ async def build(provider: str) -> dict:
             storyboard = await client.put(
                 f"/api/v1/projects/{project['id']}/storyboard",
                 json={
+                    "scenes": [
+                        {
+                            "name": "Blue studio",
+                            "description": "A calm blue seamless studio with a wooden table and concrete floor.",
+                            "location": "Studio",
+                            "prompt_en": "Blue seamless studio, wooden table, concrete floor, soft window light.",
+                        },
+                        {
+                            "name": "City alley",
+                            "description": "A narrow brick alley with early morning light and worn walls.",
+                            "location": "City alley",
+                            "prompt_en": "Narrow brick alley, early morning light, worn walls, quiet city.",
+                        },
+                        {
+                            "name": "Rooftop",
+                            "description": "A rooftop above a hazy city skyline at sunrise.",
+                            "location": "Rooftop",
+                            "prompt_en": "City rooftop, hazy sunrise skyline, soft wind, cinematic.",
+                        },
+                    ],
                     "shots": [
                         {
                             **shot,
