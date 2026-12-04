@@ -292,3 +292,33 @@ async def test_build_preview_shows_diff_and_regenerate_controls(client):
     assert "Changed: <strong>1</strong>" in preview.text
     assert "Regenerate" in preview.text
     assert "regenerate(" in preview.text
+
+
+@pytest.mark.unit
+def test_execution_cache_key_includes_provider_model_and_references():
+    from videoagent.models import Asset
+    from videoagent.providers.mock import MockVideoProvider
+    from videoagent.services.project_builds import _execution_cache_key
+
+    provider = MockVideoProvider()
+    first = _execution_cache_key(
+        content_key="same",
+        provider=provider,
+        model="model-a",
+        references=[],
+    )
+    second = _execution_cache_key(
+        content_key="same",
+        provider=provider,
+        model="model-b",
+        references=[],
+    )
+    reference = Asset(checksum="sha256:reference")
+    third = _execution_cache_key(
+        content_key="same",
+        provider=provider,
+        model="model-a",
+        references=[reference],
+    )
+    assert first != second
+    assert first != third

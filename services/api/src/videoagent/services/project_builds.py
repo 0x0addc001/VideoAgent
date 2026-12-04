@@ -23,9 +23,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from videoagent.config import Settings
 from videoagent.errors import AppError
-from videoagent.models import BuildArtifact, Project, ProjectBuild, Shot, utcnow
+from videoagent.models import (
+    Asset,
+    BuildArtifact,
+    Project,
+    ProjectBuild,
+    ResourceSelection,
+    Shot,
+    utcnow,
+)
 from videoagent.providers.base import GenerationRequest, VideoProvider
 from videoagent.services.credits import refund_credits, reserve_credits
+from videoagent.services.media import asset_file
 from videoagent.services.project_events import project_projection
 from videoagent.services.storyboards import load_storyboard
 
@@ -164,6 +173,55 @@ async def _cached_artifact(
     return artifact
 
 
+def _provider_model(provider: VideoProvider, settings: Settings) -> str:
+    name = provider.name
+    if name == "wanx":
+        return settings.wanx_model
+    if name == "pippit":
+        return settings.pippit_video_model or "pippit-default"
+    if name == "comfyui":
+        return settings.comfyui_model
+    return "default"
+
+
+async def _shot_references(
+    session: AsyncSession,
+    *,
+    shot_id: UUID,
+) -> list[Asset]:
+    selection_ids = await session.scalars(
+        select(ResourceSelection.asset_id).where(
+            ResourceSelection.resource_type == "shot",
+            ResourceSelection.resource_id == shot_id,
+        )
+    )
+    ids = list(selection_ids)
+    if not ids:
+        return []
+    assets = await session.scalars(
+        select(Asset).where(Asset.id.in_(ids), Asset.deleted_at.is_(None))
+    )
+    return list(assets)
+
+
+def _execution_cache_key(
+    *,
+    content_key: str,
+    provider: VideoProvider,
+    model: str,
+    references: list[Asset],
+) -> str:
+    dependencies = {
+        "content": content_key,
+        "provider": provider.name,
+        "model": model,
+        "references": sorted(asset.checksum for asset in references),
+        "executor": "2",
+    }
+    canonical = json.dumps(dependencies, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode()).hexdigest()
+
+
 async def execute_provider_build(
     session: AsyncSession,
     *,
@@ -202,7 +260,35 @@ async def execute_provider_build(
             build.updated_at = utcnow()
             await session.commit()
             return build
-        cache_key = str(item.get("cache_key") or "")
+        references = await _shot_references(session, shot_id=shot.id)
+        reference_paths = [str(await asset_file(asset, settings)) for asset in references]
+        reference_images = [
+            path
+            for asset, path in zip(references, reference_paths, strict=False)
+            if asset.content_type.startswith("image/")
+        ]
+        reference_videos = [
+            path
+            for asset, path in zip(references, reference_paths, strict=False)
+            if asset.content_type.startswith("video/")
+        ]
+        reference_audio = [
+            path
+            for asset, path in zip(references, reference_paths, strict=False)
+            if asset.content_type.startswith("audio/")
+        ]
+        content_key = str(item.get("cache_key") or "")
+        model_key = _provider_model(provider, settings)
+        cache_key = (
+            _execution_cache_key(
+                content_key=content_key,
+                provider=provider,
+                model=model_key,
+                references=references,
+            )
+            if content_key
+            else ""
+        )
         force_regenerate = bool(regenerate_shot_ids and shot.id in regenerate_shot_ids)
         cached = (
             await _cached_artifact(
@@ -252,6 +338,11 @@ async def execute_provider_build(
             duration_seconds=shot.duration_seconds,
             aspect_ratio=shot.aspect_ratio,
             generation_mode=shot.generation_mode,
+            model=model_key,
+            reference_image_path=reference_images[0] if reference_images else None,
+            reference_image_paths=reference_images,
+            reference_video_paths=reference_videos,
+            reference_audio_paths=reference_audio,
         )
         estimate = await provider.estimate(request)
         reference_id = f"build:{build.id}:{shot.id}"
@@ -289,12 +380,14 @@ async def execute_provider_build(
                 byte_size=len(content),
                 cache_key=cache_key or None,
                 provider=provider_job.provider,
-                model=request.model,
+                model=model_key,
                 details={
                     "shot_id": str(shot.id),
                     "provider": provider_job.provider,
                     "provider_task_id": provider_job.task_id,
                     "cache_hit": False,
+                    "content_cache_key": content_key,
+                    "reference_checksums": sorted(asset.checksum for asset in references),
                 },
             )
             session.add(artifact)
