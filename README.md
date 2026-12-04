@@ -9,7 +9,6 @@ review diffs and cache hits, and deliver a final cut.
 The product interface is available in English and Simplified Chinese.
 Documentation includes matching editions in both languages.
 
-[Live project homepage](https://0x0addc001.github.io/VideoAgent/) ·
 [Product requirements](docs/product/product-requirements.en.md) ·
 [Architecture](docs/tech/architecture.en.md) ·
 [APIs](docs/tech/api-reference.en.md)
@@ -17,10 +16,6 @@ Documentation includes matching editions in both languages.
 ## Demo
 
 **Life Moment** is a demo of six shots, one consistent character, three scenes, a build manifest, and a final cut.
-
-- [Read-only project page](https://0x0addc001.github.io/VideoAgent/en/demo/)
-- [Watch or download the promotion video](docs/assets/videoagent-promo.mp4)
-- [Live project homepage](https://0x0addc001.github.io/VideoAgent/)
 
 [![VideoAgent promotion](docs/assets/videoagent-promo-poster.jpg)](docs/assets/videoagent-promo.mp4)
 
@@ -50,30 +45,6 @@ Documentation includes matching editions in both languages.
   links, project collaboration with view/edit access, and publishing.
 - Environment-allowlisted administration console for users, credits, jobs,
   invites, provider status, runtime controls, and audit logs.
-
-## Screenshots
-
-### Home
-
-![VideoAgent home](docs/assets/readme-home.jpg)
-
-### Chloe Lin demo
-
-A read-only project page with the character, scenes, six shot cards, and the
-generated final cut.
-
-![Chloe Lin demo](docs/assets/readme-demo.jpg)
-
-### Final cut
-
-![Chloe Lin final cut](docs/assets/readme-chloe-final.jpg)
-
-### Documentation
-
-Documentation is rendered inside the product. The static project homepage uses
-the same generated documentation pages.
-
-![VideoAgent documentation](docs/assets/readme-docs.jpg)
 
 ## Agent Runtime
 
