@@ -35,6 +35,7 @@ from videoagent.models import (
 from videoagent.providers.base import GenerationRequest, VideoProvider
 from videoagent.services.credits import refund_credits, reserve_credits
 from videoagent.services.media import asset_file
+from videoagent.services.model_catalog import resolve_model_id
 from videoagent.services.project_events import project_projection
 from videoagent.services.storyboards import load_storyboard
 
@@ -173,6 +174,9 @@ async def _cached_artifact(
     return artifact
 
 
+EXECUTOR_VERSION = "3"
+
+
 def _provider_model(provider: VideoProvider, settings: Settings) -> str:
     name = provider.name
     if name == "wanx":
@@ -182,6 +186,24 @@ def _provider_model(provider: VideoProvider, settings: Settings) -> str:
     if name == "comfyui":
         return settings.comfyui_model
     return "default"
+
+
+def _project_model(
+    project: Project | None,
+    *,
+    provider: VideoProvider,
+    settings: Settings,
+) -> tuple[str, str]:
+    if project is not None:
+        import re
+
+        match = re.search(
+            r"(?:^|·\s*)(Kling|Pippit|Wanx|ComfyUI|Comfyui)/([^·\n]+)",
+            project.brief,
+        )
+        if match is not None and match.group(1).lower() == provider.name:
+            return resolve_model_id(provider.name, match.group(2).strip()), "project"
+    return _provider_model(provider, settings), "server-default"
 
 
 async def _shot_references(
@@ -216,7 +238,7 @@ def _execution_cache_key(
         "provider": provider.name,
         "model": model,
         "references": sorted(asset.checksum for asset in references),
-        "executor": "2",
+        "executor": EXECUTOR_VERSION,
     }
     canonical = json.dumps(dependencies, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode()).hexdigest()
@@ -249,6 +271,12 @@ async def execute_provider_build(
     )
     media_dir = Path(settings.media_dir).expanduser().resolve()  # noqa: ASYNC240
     media_dir.mkdir(parents=True, exist_ok=True)
+    project = await session.get(Project, build.project_id)
+    model_key, model_source = _project_model(
+        project,
+        provider=provider,
+        settings=settings,
+    )
 
     for item in shots:
         if not isinstance(item, dict) or not item.get("shot_id"):
@@ -278,7 +306,6 @@ async def execute_provider_build(
             if asset.content_type.startswith("audio/")
         ]
         content_key = str(item.get("cache_key") or "")
-        model_key = _provider_model(provider, settings)
         cache_key = (
             _execution_cache_key(
                 content_key=content_key,
@@ -387,6 +414,7 @@ async def execute_provider_build(
                     "provider_task_id": provider_job.task_id,
                     "cache_hit": False,
                     "content_cache_key": content_key,
+                    "model_source": model_source,
                     "reference_checksums": sorted(asset.checksum for asset in references),
                 },
             )

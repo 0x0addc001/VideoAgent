@@ -322,3 +322,19 @@ def test_execution_cache_key_includes_provider_model_and_references():
     )
     assert first != second
     assert first != third
+
+
+@pytest.mark.unit
+def test_project_model_override_is_used_for_cache_and_request():
+    from videoagent.config import Settings
+    from videoagent.models import Project
+    from videoagent.providers.wanx import WanxVideoProvider
+    from videoagent.services.project_builds import _project_model
+
+    provider = WanxVideoProvider(api_key="test-key", model="wan2.6-t2v")
+    project = Project(title="Model override", brief="Wanx/Wan 2.7 · cinematic")
+
+    model, source = _project_model(project, provider=provider, settings=Settings())
+
+    assert source == "project"
+    assert model == "wan2.7-t2v"
