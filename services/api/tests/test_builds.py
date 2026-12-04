@@ -261,3 +261,34 @@ async def test_build_diff_compares_manifest_cache_keys(client):
     assert len(body["unchanged"]) == 1
     assert body["cache_hits"] == 1
     assert body["provider_calls"] == 1
+
+
+
+@pytest.mark.api
+async def test_build_preview_shows_diff_and_regenerate_controls(client):
+    data = await setup_project(client)
+    project = data["project"]
+    first = (await client.post(f"/api/v1/projects/{project['id']}/builds")).json()
+    await client.post(
+        f"/api/v1/projects/{project['id']}/builds/{first['id']}/execute",
+        json={"approved": True},
+    )
+    shot_id = data["storyboard"]["shots"][0]["id"]
+    await client.patch(
+        f"/api/v1/projects/{project['id']}/storyboard/shots/{shot_id}",
+        json={"prompt_en": "Opening shot, revised"},
+    )
+    second = (await client.post(f"/api/v1/projects/{project['id']}/builds")).json()
+    await client.post(
+        f"/api/v1/projects/{project['id']}/builds/{second['id']}/execute",
+        json={"approved": True},
+    )
+
+    preview = await client.get(
+        f"/api/v1/projects/{project['id']}/builds/{second['id']}/preview"
+    )
+    assert preview.status_code == 200
+    assert "Build diff" in preview.text
+    assert "Changed: <strong>1</strong>" in preview.text
+    assert "Regenerate" in preview.text
+    assert "regenerate(" in preview.text

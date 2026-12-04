@@ -1,4 +1,5 @@
 import html
+import json
 from pathlib import Path
 from typing import Annotated
 from uuid import UUID
@@ -31,7 +32,7 @@ from videoagent.services.project_builds import (
     get_project_build,
     list_project_builds,
 )
-from videoagent.services.storyboards import owned_project_or_404
+from videoagent.services.storyboards import owned_project_or_404, project_access_permission
 
 router = APIRouter(prefix="/projects/{project_id}/builds", tags=["builds"])
 
@@ -143,7 +144,14 @@ async def preview_build(
     user: Annotated[User, Depends(get_current_user)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> HTMLResponse:
-    await owned_project_or_404(session, project_id, user.id, required_permission="view")
+    await owned_project_or_404(
+        session,
+        project_id,
+        user.id,
+        required_permission="view",
+    )
+    _, permission = await project_access_permission(session, project_id, user.id)
+    can_edit = permission in {"owner", "edit"}
     build = await get_project_build(session, project_id=project_id, build_id=build_id)
     raw_artifacts = build.manifest.get("artifacts", [])
     artifact_items = raw_artifacts if isinstance(raw_artifacts, list) else []
@@ -165,6 +173,12 @@ async def preview_build(
             if artifact
             else '<span class="muted">No artifact</span>'
         )
+        regenerate = (
+            f'<button type="button" onclick="regenerate(\'{html.escape(shot_id)}\')">'
+            "Regenerate</button>"
+            if can_edit
+            else ""
+        )
         rows.append(
             "<tr>"
             f"<td>{html.escape(str(shot.get('index', '')))}</td>"
@@ -172,11 +186,40 @@ async def preview_build(
             f"<td>{html.escape(str(shot.get('cache_key', ''))[:16])}…</td>"
             f"<td>{html.escape(str(shot.get('duration_seconds', '')))}s</td>"
             f"<td>{html.escape(str(shot.get('aspect_ratio', '')))}</td>"
-            f"<td>{download}</td>"
+            f"<td>{download} {regenerate}</td>"
             "</tr>"
         )
+
+    builds = await list_project_builds(session, project_id=project_id)
+    previous = None
+    for index, candidate in enumerate(builds):
+        if candidate.id == build.id and index + 1 < len(builds):
+            previous = builds[index + 1]
+            break
+    diff_html = ""
+    if previous is not None:
+        diff = await build_diff(
+            session,
+            project_id=project_id,
+            base_build_id=previous.id,
+            target_build_id=build.id,
+        )
+        changed = diff["changed"] if isinstance(diff["changed"], list) else []
+        added = diff["added"] if isinstance(diff["added"], list) else []
+        removed = diff["removed"] if isinstance(diff["removed"], list) else []
+        diff_html = f"""
+        <h2>Build diff</h2>
+        <p class="muted">Compared with build <code>{html.escape(str(previous.id))}</code></p>
+        <p>Changed: <strong>{len(changed)}</strong> · Added: <strong>{len(added)}</strong>
+        · Removed: <strong>{len(removed)}</strong>
+        · Cache hits: <strong>{diff["cache_hits"]}</strong>
+        · Provider calls: <strong>{diff["provider_calls"]}</strong></p>
+        """
+
     error = build.manifest.get("error")
     error_html = f'<p class="error">{html.escape(str(error))}</p>' if error else ""
+    project_id_json = json.dumps(str(project_id))
+    build_id_json = json.dumps(str(build.id))
     page = f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><title>Build {html.escape(str(build.id))}</title>
 <style>
@@ -193,15 +236,37 @@ th, td {{ padding: 10px; border-bottom: 1px solid #ddd; text-align: left; }}
 code {{ font-size: 12px; }}
 .muted {{ color: #777; }}
 .error {{ padding: 12px; background: #fee; color: #a00; }}
+button {{ padding: 5px 9px; cursor: pointer; }}
 </style>
 <h1>Build preview</h1>
 <p>Status: <strong>{html.escape(build.status)}</strong> · project seq {build.project_seq}
 · storyboard v{build.storyboard_version}</p>
 {error_html}
+{diff_html}
 <table>
 <thead><tr><th>#</th><th>Shot</th><th>Cache key</th>
 <th>Duration</th><th>Ratio</th><th>Artifact</th></tr></thead>
 <tbody>{''.join(rows)}</tbody></table>
+<script>
+const projectId = {project_id_json};
+const buildId = {build_id_json};
+async function regenerate(shotId) {{
+  if (!confirm("Regenerate this shot with the same prompt? This may consume credits.")) return;
+  const created = await fetch(`/api/v1/projects/${{projectId}}/builds`, {{
+    method: "POST", credentials: "include"
+  }});
+  if (!created.ok) {{ alert("Could not create a build."); return; }}
+  const next = await created.json();
+  const executed = await fetch(`/api/v1/projects/${{projectId}}/builds/${{next.id}}/execute`, {{
+    method: "POST",
+    credentials: "include",
+    headers: {{ "Content-Type": "application/json" }},
+    body: JSON.stringify({{ approved: true, regenerate_shot_ids: [shotId] }})
+  }});
+  if (!executed.ok) {{ alert("Could not start regeneration."); return; }}
+  window.location.href = `/api/v1/projects/${{projectId}}/builds/${{next.id}}/preview`;
+}}
+</script>
 </html>"""
     return HTMLResponse(page)
 
