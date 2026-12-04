@@ -141,11 +141,14 @@ async def update_shot(
     project_id: UUID,
     shot_id: UUID,
     payload: ShotUpdate,
+    response: Response,
     user: Annotated[User, Depends(get_current_user)],
     session: Annotated[AsyncSession, Depends(get_session)],
+    if_match: Annotated[str | None, Header(alias="If-Match")] = None,
 ) -> ShotRead:
     await owned_project_or_404(session, project_id, user.id)
     storyboard = await load_storyboard(session, project_id)
+    _require_storyboard_version(storyboard, if_match)
     shot = (
         next(
             (item for item in storyboard.shots if item.id == shot_id),
@@ -162,6 +165,8 @@ async def update_shot(
         )
     for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(shot, field, value)
+    if storyboard is not None:
+        storyboard.version += 1
     await session.flush()
     saved = await load_storyboard(session, project_id)
     if saved is not None:
@@ -173,6 +178,7 @@ async def update_shot(
         )
     await session.commit()
     await session.refresh(shot)
+    response.headers["ETag"] = f'"v{saved.version if saved is not None else 0}"'
     return ShotRead.model_validate(shot)
 
 
@@ -181,11 +187,14 @@ async def update_character(
     project_id: UUID,
     character_id: UUID,
     payload: CharacterUpdate,
+    response: Response,
     user: Annotated[User, Depends(get_current_user)],
     session: Annotated[AsyncSession, Depends(get_session)],
+    if_match: Annotated[str | None, Header(alias="If-Match")] = None,
 ) -> CharacterRead:
     await owned_project_or_404(session, project_id, user.id)
     storyboard = await load_storyboard(session, project_id)
+    _require_storyboard_version(storyboard, if_match)
     character = (
         next(
             (item for item in storyboard.characters if item.id == character_id),
@@ -202,6 +211,8 @@ async def update_character(
         )
     for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(character, field, value)
+    if storyboard is not None:
+        storyboard.version += 1
     await session.flush()
     saved = await load_storyboard(session, project_id)
     if saved is not None:
@@ -213,6 +224,7 @@ async def update_character(
         )
     await session.commit()
     await session.refresh(character)
+    response.headers["ETag"] = f'"v{saved.version if saved is not None else 0}"'
     return CharacterRead.model_validate(character)
 
 
@@ -221,11 +233,14 @@ async def update_scene(
     project_id: UUID,
     scene_id: UUID,
     payload: SceneUpdate,
+    response: Response,
     user: Annotated[User, Depends(get_current_user)],
     session: Annotated[AsyncSession, Depends(get_session)],
+    if_match: Annotated[str | None, Header(alias="If-Match")] = None,
 ) -> SceneRead:
     await owned_project_or_404(session, project_id, user.id)
     storyboard = await load_storyboard(session, project_id)
+    _require_storyboard_version(storyboard, if_match)
     scene = (
         next((item for item in storyboard.scenes if item.id == scene_id), None)
         if storyboard is not None
@@ -239,6 +254,8 @@ async def update_scene(
         )
     for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(scene, field, value)
+    if storyboard is not None:
+        storyboard.version += 1
     await session.flush()
     saved = await load_storyboard(session, project_id)
     if saved is not None:
@@ -250,4 +267,5 @@ async def update_scene(
         )
     await session.commit()
     await session.refresh(scene)
+    response.headers["ETag"] = f'"v{saved.version if saved is not None else 0}"'
     return SceneRead.model_validate(scene)

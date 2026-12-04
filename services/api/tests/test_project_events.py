@@ -177,3 +177,28 @@ async def test_backfill_creates_initial_events_for_legacy_project(client, app):
         "project.created",
         "storyboard.replaced",
     ]
+
+
+
+@pytest.mark.api
+async def test_shot_patch_advances_storyboard_etag_and_rejects_stale_writer(client):
+    assert (await register(client)).status_code == 201
+    project = await create_project(client)
+    storyboard = await add_storyboard(client, project["id"])
+    shot_id = storyboard["shots"][0]["id"]
+
+    updated = await client.patch(
+        f"/api/v1/projects/{project['id']}/storyboard/shots/{shot_id}",
+        headers={"If-Match": '"v1"'},
+        json={"prompt_en": "Revised prompt"},
+    )
+    assert updated.status_code == 200
+    assert updated.headers["etag"] == '"v2"'
+
+    stale = await client.patch(
+        f"/api/v1/projects/{project['id']}/storyboard/shots/{shot_id}",
+        headers={"If-Match": '"v1"'},
+        json={"prompt_en": "Conflicting prompt"},
+    )
+    assert stale.status_code == 409
+    assert stale.json()["error"]["code"] == "STORYBOARD_VERSION_CONFLICT"

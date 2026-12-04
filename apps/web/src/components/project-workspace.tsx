@@ -2105,6 +2105,7 @@ export function ProjectWorkspace({
     };
   }, []);
   const [storyboard, setStoryboard] = useState<Storyboard | null>(null);
+  const [storyboardEtag, setStoryboardEtag] = useState<string | null>(null);
   const [storyboardVersions, setStoryboardVersions] = useState<
     StoryboardVersion[]
   >([]);
@@ -2252,6 +2253,26 @@ export function ProjectWorkspace({
     });
   }
 
+  function storyboardWriteHeaders(): Record<string, string> {
+    return {
+      "Content-Type": "application/json",
+      ...(storyboardEtag ? { "If-Match": storyboardEtag } : {}),
+    };
+  }
+
+  function acceptStoryboardEtag(response: Response) {
+    const etag = response.headers.get("ETag");
+    if (etag) setStoryboardEtag(etag);
+  }
+
+  function showStoryboardConflict() {
+    setActionError(
+      locale.startsWith("zh")
+        ? "这个分镜已在别处更新。请重新加载后再保存。"
+        : "This storyboard changed elsewhere. Reload before saving.",
+    );
+  }
+
   useEffect(() => {
     let active = true;
 
@@ -2295,6 +2316,7 @@ export function ProjectWorkspace({
         const nextProject = (await projectResponse.json()) as Project;
         setProject(nextProject);
         if (storyboardResponse.ok) {
+          setStoryboardEtag(storyboardResponse.headers.get("ETag"));
           const nextStoryboard = (await storyboardResponse.json()) as Storyboard;
           setStoryboard(nextStoryboard);
           setSelectedShotId(nextStoryboard.shots[0]?.id ?? null);
@@ -2844,10 +2866,14 @@ export function ProjectWorkspace({
       {
         method: "PATCH",
         credentials: "include",
-        headers: { "Content-Type": "application/json" },
+        headers: storyboardWriteHeaders(),
         body: JSON.stringify(draft),
       },
     ).catch(() => null);
+    if (response?.status === 409) {
+      showStoryboardConflict();
+      return null;
+    }
     if (!response?.ok) {
       setActionError(
         locale.startsWith("zh")
@@ -2856,6 +2882,7 @@ export function ProjectWorkspace({
       );
       return null;
     }
+    acceptStoryboardEtag(response);
     const updated = (await response.json()) as Shot;
     replaceShot(updated);
     return updated;
@@ -2870,10 +2897,14 @@ export function ProjectWorkspace({
       {
         method: "PATCH",
         credentials: "include",
-        headers: { "Content-Type": "application/json" },
+        headers: storyboardWriteHeaders(),
         body: JSON.stringify(characterDraft),
       },
     ).catch(() => null);
+    if (response?.status === 409) {
+      showStoryboardConflict();
+      return null;
+    }
     if (!response?.ok) {
       setActionError(
         locale.startsWith("zh")
@@ -2882,6 +2913,7 @@ export function ProjectWorkspace({
       );
       return null;
     }
+    acceptStoryboardEtag(response);
     const updated = (await response.json()) as Character;
     replaceCharacter(updated);
     return updated;
@@ -2894,10 +2926,14 @@ export function ProjectWorkspace({
       {
         method: "PATCH",
         credentials: "include",
-        headers: { "Content-Type": "application/json" },
+        headers: storyboardWriteHeaders(),
         body: JSON.stringify(sceneDraft),
       },
     ).catch(() => null);
+    if (response?.status === 409) {
+      showStoryboardConflict();
+      return null;
+    }
     if (!response?.ok) {
       setActionError(
         locale.startsWith("zh")
@@ -2906,6 +2942,7 @@ export function ProjectWorkspace({
       );
       return null;
     }
+    acceptStoryboardEtag(response);
     const updated = (await response.json()) as Scene;
     replaceScene(updated);
     return updated;
@@ -3241,7 +3278,7 @@ export function ProjectWorkspace({
       const response = await fetch(`${API_BASE_URL}/projects/${project.id}/storyboard`, {
         method: "PUT",
         credentials: "include",
-        headers: { "Content-Type": "application/json" },
+        headers: storyboardWriteHeaders(),
         body: JSON.stringify({
           shots: [
             {
@@ -3255,7 +3292,12 @@ export function ProjectWorkspace({
           ],
         }),
       });
+      if (response.status === 409) {
+        showStoryboardConflict();
+        return;
+      }
       if (!response.ok) throw new Error("create-storyboard-failed");
+      acceptStoryboardEtag(response);
       const nextStoryboard = (await response.json()) as Storyboard;
       setStoryboard(nextStoryboard);
       setSelectedShotId(nextStoryboard.shots[0]?.id ?? null);
