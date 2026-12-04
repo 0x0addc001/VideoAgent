@@ -171,6 +171,7 @@ async def execute_provider_build(
     provider: VideoProvider,
     settings: Settings,
     user_id: UUID,
+    regenerate_shot_ids: set[UUID] | None = None,
 ) -> ProjectBuild:
     """Execute every manifest shot through the configured video provider."""
     if build.status not in {"planned", "failed", "queued"}:
@@ -202,6 +203,7 @@ async def execute_provider_build(
             await session.commit()
             return build
         cache_key = str(item.get("cache_key") or "")
+        force_regenerate = bool(regenerate_shot_ids and shot.id in regenerate_shot_ids)
         cached = (
             await _cached_artifact(
                 session,
@@ -209,7 +211,7 @@ async def execute_provider_build(
                 cache_key=cache_key,
                 media_dir=media_dir,
             )
-            if cache_key
+            if cache_key and not force_regenerate
             else None
         )
         if cached is not None:
@@ -330,6 +332,85 @@ async def execute_provider_build(
     await session.commit()
     await session.refresh(build)
     return build
+
+
+async def build_diff(
+    session: AsyncSession,
+    *,
+    project_id: UUID,
+    base_build_id: UUID,
+    target_build_id: UUID,
+) -> dict[str, object]:
+    base = await get_project_build(session, project_id=project_id, build_id=base_build_id)
+    target = await get_project_build(session, project_id=project_id, build_id=target_build_id)
+
+    def shots(build: ProjectBuild) -> dict[str, dict[str, object]]:
+        raw = build.manifest.get("shots", [])
+        items = raw if isinstance(raw, list) else []
+        return {
+            str(item.get("shot_id")): item
+            for item in items
+            if isinstance(item, dict) and item.get("shot_id")
+        }
+
+    before, after = shots(base), shots(target)
+    added: list[dict[str, object]] = []
+    removed: list[dict[str, object]] = []
+    changed: list[dict[str, object]] = []
+    unchanged: list[dict[str, object]] = []
+    for shot_id in sorted(set(before) | set(after)):
+        old = before.get(shot_id)
+        new = after.get(shot_id)
+        if old is None:
+            added.append(
+                {
+                    "shot_id": shot_id,
+                    "after_cache_key": new.get("cache_key") if new else None,
+                    "status": "added",
+                }
+            )
+        elif new is None:
+            removed.append(
+                {
+                    "shot_id": shot_id,
+                    "before_cache_key": old.get("cache_key"),
+                    "status": "removed",
+                }
+            )
+        elif old.get("cache_key") != new.get("cache_key"):
+            changed.append(
+                {
+                    "shot_id": shot_id,
+                    "before_cache_key": old.get("cache_key"),
+                    "after_cache_key": new.get("cache_key"),
+                    "status": "changed",
+                }
+            )
+        else:
+            unchanged.append(
+                {
+                    "shot_id": shot_id,
+                    "before_cache_key": old.get("cache_key"),
+                    "after_cache_key": new.get("cache_key"),
+                    "status": "unchanged",
+                }
+            )
+    raw_artifacts = target.manifest.get("artifacts", [])
+    artifacts = raw_artifacts if isinstance(raw_artifacts, list) else []
+    cache_hits = sum(1 for item in artifacts if isinstance(item, dict) and item.get("cache_hit"))
+    provider_calls = sum(
+        1 for item in artifacts if isinstance(item, dict) and item.get("cache_hit") is False
+    )
+    return {
+        "base_build_id": str(base.id),
+        "target_build_id": str(target.id),
+        "added": added,
+        "removed": removed,
+        "changed": changed,
+        "unchanged": unchanged,
+        "cache_hits": cache_hits,
+        "provider_calls": provider_calls,
+    }
 
 
 async def list_project_builds(

@@ -206,3 +206,58 @@ async def test_editing_one_shot_invalidates_only_that_cache_key(client):
     ).json()
     hits = [item["cache_hit"] for item in result["manifest"]["artifacts"]]
     assert hits == [False, True]
+
+
+
+@pytest.mark.api
+async def test_force_regenerate_bypasses_cache_for_one_shot(client):
+    data = await setup_project(client)
+    project = data["project"]
+    first = (await client.post(f"/api/v1/projects/{project['id']}/builds")).json()
+    await client.post(
+        f"/api/v1/projects/{project['id']}/builds/{first['id']}/execute",
+        json={"approved": True},
+    )
+
+    second = (await client.post(f"/api/v1/projects/{project['id']}/builds")).json()
+    forced = await client.post(
+        f"/api/v1/projects/{project['id']}/builds/{second['id']}/execute",
+        json={
+            "approved": True,
+            "regenerate_shot_ids": [data["storyboard"]["shots"][1]["id"]],
+        },
+    )
+    artifacts = forced.json()["manifest"]["artifacts"]
+    assert [item["cache_hit"] for item in artifacts] == [True, False]
+
+
+@pytest.mark.api
+async def test_build_diff_compares_manifest_cache_keys(client):
+    data = await setup_project(client)
+    project = data["project"]
+    first = (await client.post(f"/api/v1/projects/{project['id']}/builds")).json()
+    await client.post(
+        f"/api/v1/projects/{project['id']}/builds/{first['id']}/execute",
+        json={"approved": True},
+    )
+    shot_id = data["storyboard"]["shots"][0]["id"]
+    await client.patch(
+        f"/api/v1/projects/{project['id']}/storyboard/shots/{shot_id}",
+        json={"prompt_en": "Opening shot, revised"},
+    )
+    second = (await client.post(f"/api/v1/projects/{project['id']}/builds")).json()
+    await client.post(
+        f"/api/v1/projects/{project['id']}/builds/{second['id']}/execute",
+        json={"approved": True},
+    )
+
+    response = await client.get(
+        f"/api/v1/projects/{project['id']}/builds/{second['id']}/diff",
+        params={"against": first["id"]},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body["changed"]) == 1
+    assert len(body["unchanged"]) == 1
+    assert body["cache_hits"] == 1
+    assert body["provider_calls"] == 1

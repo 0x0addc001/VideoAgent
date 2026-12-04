@@ -56,7 +56,11 @@ def poll_generation_job(self: Any, job_id: str) -> str:
     raise self.retry(countdown=countdown)
 
 
-async def _execute_project_build(build_id: UUID, user_id: UUID) -> str:
+async def _execute_project_build(
+    build_id: UUID,
+    user_id: UUID,
+    regenerate_shot_ids: list[UUID] | None = None,
+) -> str:
     settings = get_settings()
     database = Database(settings)
     provider = build_video_provider(settings)
@@ -81,6 +85,7 @@ async def _execute_project_build(build_id: UUID, user_id: UUID) -> str:
                     provider=provider,
                     settings=settings,
                     user_id=user_id,
+                    regenerate_shot_ids=set(regenerate_shot_ids or []),
                 )
             except Exception as exc:
                 build.status = "failed"
@@ -97,5 +102,16 @@ async def _execute_project_build(build_id: UUID, user_id: UUID) -> str:
     name="videoagent.execute_project_build",
     max_retries=0,
 )
-def execute_project_build(self: Any, build_id: str, user_id: str) -> str:
-    return asyncio.run(_execute_project_build(UUID(build_id), UUID(user_id)))
+def execute_project_build(
+    self: Any,
+    build_id: str,
+    user_id: str,
+    regenerate_shot_ids: list[str] | None = None,
+) -> str:
+    return asyncio.run(
+        _execute_project_build(
+            UUID(build_id),
+            UUID(user_id),
+            [UUID(item) for item in (regenerate_shot_ids or [])],
+        )
+    )

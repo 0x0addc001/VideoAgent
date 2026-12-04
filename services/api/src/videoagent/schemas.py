@@ -469,6 +469,7 @@ class ProjectSnapshotList(BaseModel):
 
 class BuildExecutionApproval(BaseModel):
     approved: bool = False
+    regenerate_shot_ids: list[UUID] = Field(default_factory=list, max_length=50)
 
 
 class InternalCharacterRead(BaseModel):
@@ -476,6 +477,24 @@ class InternalCharacterRead(BaseModel):
     name: str
     description: str
     prompt_en: str
+
+
+class BuildShotDiff(BaseModel):
+    shot_id: UUID
+    before_cache_key: str | None = None
+    after_cache_key: str | None = None
+    status: Literal["added", "removed", "changed", "unchanged"]
+
+
+class BuildDiffRead(BaseModel):
+    base_build_id: UUID
+    target_build_id: UUID
+    added: list[BuildShotDiff]
+    removed: list[BuildShotDiff]
+    changed: list[BuildShotDiff]
+    unchanged: list[BuildShotDiff]
+    cache_hits: int
+    provider_calls: int
 
 
 class ProjectBuildRead(BaseModel):

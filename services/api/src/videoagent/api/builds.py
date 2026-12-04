@@ -18,8 +18,14 @@ from videoagent.config import Settings
 from videoagent.errors import AppError
 from videoagent.models import BuildArtifact, User
 from videoagent.providers.base import VideoProvider
-from videoagent.schemas import BuildExecutionApproval, ProjectBuildList, ProjectBuildRead
+from videoagent.schemas import (
+    BuildDiffRead,
+    BuildExecutionApproval,
+    ProjectBuildList,
+    ProjectBuildRead,
+)
 from videoagent.services.project_builds import (
+    build_diff,
     create_manifest_build,
     execute_provider_build,
     get_project_build,
@@ -91,7 +97,11 @@ async def execute_build(
         try:
             from videoagent.workers.tasks import execute_project_build
 
-            execute_project_build.delay(str(build.id), str(user.id))
+            execute_project_build.delay(
+                str(build.id),
+                str(user.id),
+                [str(item) for item in payload.regenerate_shot_ids],
+            )
         except Exception as exc:
             build.status = "failed"
             build.manifest = {**build.manifest, "error": f"Could not enqueue build: {exc}"}
@@ -103,8 +113,27 @@ async def execute_build(
         provider=provider,
         settings=settings,
         user_id=user.id,
+        regenerate_shot_ids=set(payload.regenerate_shot_ids),
     )
     return ProjectBuildRead.model_validate(build)
+
+
+@router.get("/{build_id}/diff", response_model=BuildDiffRead)
+async def get_build_diff(
+    project_id: UUID,
+    build_id: UUID,
+    against: UUID,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> BuildDiffRead:
+    await owned_project_or_404(session, project_id, user.id, required_permission="view")
+    diff = await build_diff(
+        session,
+        project_id=project_id,
+        base_build_id=against,
+        target_build_id=build_id,
+    )
+    return BuildDiffRead.model_validate(diff)
 
 
 @router.get("/{build_id}/preview", response_class=HTMLResponse)
