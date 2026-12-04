@@ -95,3 +95,22 @@ async def test_planned_build_executes_into_artifacts(client):
     assert body["status"] == "succeeded"
     assert len(body["manifest"]["artifacts"]) == 2
     assert all(item["checksum"] for item in body["manifest"]["artifacts"])
+
+
+
+@pytest.mark.api
+async def test_build_artifact_can_be_downloaded(client):
+    data = await setup_project(client)
+    project = data["project"]
+    build = (await client.post(f"/api/v1/projects/{project['id']}/builds")).json()
+    executed = (
+        await client.post(f"/api/v1/projects/{project['id']}/builds/{build['id']}/execute")
+    ).json()
+    artifact_id = executed["manifest"]["artifacts"][0]["artifact_id"]
+
+    response = await client.get(
+        f"/api/v1/projects/{project['id']}/builds/{build['id']}/artifacts/{artifact_id}"
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "video/mp4"
+    assert len(response.content) > 0
