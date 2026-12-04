@@ -13,7 +13,8 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from videoagent.models import ProjectEvent, ProjectSnapshot
+from videoagent.models import Project, ProjectEvent, ProjectSnapshot
+from videoagent.schemas import ProjectRead
 
 
 async def append_project_event(
@@ -113,6 +114,36 @@ async def save_project_snapshot(
     session.add(snapshot)
     await session.flush()
     return snapshot
+
+
+async def backfill_project_events(session: AsyncSession, project_id: UUID) -> int:
+    """Create an initial event stream for a pre-event-sourcing project."""
+    existing = await session.scalar(
+        select(ProjectEvent.id).where(ProjectEvent.project_id == project_id).limit(1)
+    )
+    if existing is not None:
+        return 0
+    project = await session.get(Project, project_id)
+    if project is None:
+        return 0
+    await append_project_event(
+        session,
+        project_id=project_id,
+        event_type="project.created",
+        payload={"project": ProjectRead.model_validate(project).model_dump(mode="json")},
+        actor_id=project.owner_id,
+    )
+    from videoagent.services.storyboards import load_storyboard, record_storyboard_event
+
+    storyboard = await load_storyboard(session, project_id)
+    if storyboard is not None:
+        await record_storyboard_event(
+            session,
+            project_id=project_id,
+            storyboard=storyboard,
+            actor_id=project.owner_id,
+        )
+    return 2 if storyboard is not None else 1
 
 
 async def list_project_snapshots(

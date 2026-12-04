@@ -1,9 +1,12 @@
 from uuid import UUID
 
 import pytest
+from sqlalchemy import delete
 
 from tests.conftest import register
+from videoagent.models import ProjectEvent
 from videoagent.services.project_events import (
+    backfill_project_events,
     fold_project_events,
     list_project_events,
     project_projection,
@@ -126,3 +129,51 @@ async def test_snapshot_list_exposes_saved_checkpoint(client):
     items = snapshots.json()["items"]
     assert len(items) == 1
     assert items[0]["seq"] == 2
+
+
+
+@pytest.mark.api
+async def test_stale_if_match_returns_conflict_and_fresh_match_succeeds(client):
+    assert (await register(client)).status_code == 201
+    project = await create_project(client)
+    await add_storyboard(client, project["id"])
+
+    fetched = await client.get(f"/api/v1/projects/{project['id']}/storyboard")
+    assert fetched.headers["etag"] == '"v1"'
+
+    stale = await client.put(
+        f"/api/v1/projects/{project['id']}/storyboard",
+        headers={"If-Match": '"v0"'},
+        json={"shots": []},
+    )
+    assert stale.status_code == 409
+    assert stale.json()["error"]["code"] == "STORYBOARD_VERSION_CONFLICT"
+
+    fresh = await client.put(
+        f"/api/v1/projects/{project['id']}/storyboard",
+        headers={"If-Match": '"v1"'},
+        json={"shots": []},
+    )
+    assert fresh.status_code == 200
+    assert fresh.headers["etag"] == '"v2"'
+
+
+@pytest.mark.api
+async def test_backfill_creates_initial_events_for_legacy_project(client, app):
+    assert (await register(client)).status_code == 201
+    project = await create_project(client)
+    await add_storyboard(client, project["id"])
+    project_id = UUID(project["id"])
+
+    async with app.state.database.session() as session:
+        await session.execute(delete(ProjectEvent).where(ProjectEvent.project_id == project_id))
+        await session.commit()
+        created = await backfill_project_events(session, project_id)
+        await session.commit()
+
+    assert created == 2
+    events = await client.get(f"/api/v1/projects/{project['id']}/events")
+    assert [item["type"] for item in events.json()["items"]] == [
+        "project.created",
+        "storyboard.replaced",
+    ]

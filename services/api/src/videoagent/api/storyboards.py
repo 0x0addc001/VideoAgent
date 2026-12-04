@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Header, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from videoagent.api.dependencies import get_current_user, get_session
@@ -29,9 +29,45 @@ from videoagent.services.storyboards import replace_storyboard as replace_storyb
 router = APIRouter(prefix="/projects/{project_id}/storyboard", tags=["storyboards"])
 
 
+def _expected_storyboard_version(if_match: str | None) -> int | None:
+    if not if_match or if_match.strip() == "*":
+        return None
+    value = if_match.strip()
+    if value.startswith("W/"):
+        value = value[2:]
+    value = value.strip('"').lstrip("vV")
+    if not value.isdigit():
+        raise AppError(
+            status_code=400,
+            code="INVALID_IF_MATCH",
+            message='If-Match must be a storyboard version such as "v3".',
+        )
+    return int(value)
+
+
+def _require_storyboard_version(
+    storyboard: object | None,
+    if_match: str | None,
+) -> None:
+    expected = _expected_storyboard_version(if_match)
+    if expected is None:
+        return
+    current = getattr(storyboard, "version", 0) if storyboard is not None else 0
+    if expected != current:
+        raise AppError(
+            status_code=409,
+            code="STORYBOARD_VERSION_CONFLICT",
+            message=(
+                f"Storyboard changed (expected v{expected}, current v{current}). "
+                "Reload and retry."
+            ),
+        )
+
+
 @router.get("", response_model=StoryboardRead)
 async def get_storyboard(
     project_id: UUID,
+    response: Response,
     user: Annotated[User, Depends(get_current_user)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> StoryboardRead:
@@ -48,6 +84,7 @@ async def get_storyboard(
             code="STORYBOARD_NOT_FOUND",
             message="This project does not have a storyboard yet.",
         )
+    response.headers["ETag"] = f'"v{storyboard.version}"'
     return StoryboardRead.model_validate(storyboard)
 
 
@@ -55,10 +92,14 @@ async def get_storyboard(
 async def replace_storyboard(
     project_id: UUID,
     payload: StoryboardReplace,
+    response: Response,
     user: Annotated[User, Depends(get_current_user)],
     session: Annotated[AsyncSession, Depends(get_session)],
+    if_match: Annotated[str | None, Header(alias="If-Match")] = None,
 ) -> StoryboardRead:
     await owned_project_or_404(session, project_id, user.id)
+    current = await load_storyboard(session, project_id)
+    _require_storyboard_version(current, if_match)
     storyboard = await replace_storyboard_service(
         session,
         project_id,
@@ -68,6 +109,7 @@ async def replace_storyboard(
         actor_id=user.id,
     )
     await session.commit()
+    response.headers["ETag"] = f'"v{storyboard.version}"'
     return StoryboardRead.model_validate(storyboard)
 
 
@@ -75,10 +117,14 @@ async def replace_storyboard(
 async def reorder_storyboard(
     project_id: UUID,
     payload: StoryboardReorder,
+    response: Response,
     user: Annotated[User, Depends(get_current_user)],
     session: Annotated[AsyncSession, Depends(get_session)],
+    if_match: Annotated[str | None, Header(alias="If-Match")] = None,
 ) -> StoryboardRead:
     await owned_project_or_404(session, project_id, user.id)
+    current = await load_storyboard(session, project_id)
+    _require_storyboard_version(current, if_match)
     storyboard = await reorder_storyboard_service(
         session,
         project_id,
@@ -86,6 +132,7 @@ async def reorder_storyboard(
         actor_id=user.id,
     )
     await session.commit()
+    response.headers["ETag"] = f'"v{storyboard.version}"'
     return StoryboardRead.model_validate(storyboard)
 
 
