@@ -636,7 +636,7 @@ class GenerationJobRead(BaseModel):
     created_at: datetime
 
 
-AssetKind = Literal["upload", "generated", "export", "cover", "subtitle"]
+AssetKind = Literal["upload", "generated", "export", "cover", "subtitle", "music"]
 AssetPermission = Literal["private", "public"]
 
 

@@ -45,6 +45,7 @@ from videoagent.services.media import (
     resolve_share,
     save_upload,
 )
+from videoagent.services.music_library import add_music_to_project, list_music_tracks
 from videoagent.services.storyboards import owned_project_or_404
 
 logger = logging.getLogger(__name__)
@@ -102,6 +103,43 @@ async def list_assets(
         )
     ).all()
     return AssetList(items=[asset_read(asset) for asset in assets])
+
+
+@router.get("/music-library")
+async def music_library() -> list[dict[str, str]]:
+    """Return the built-in music tracks available for project soundtracks."""
+    return [
+        {"id": track.id, "title": track.title, "filename": track.filename}
+        for track in list_music_tracks()
+    ]
+
+
+@router.post(
+    "/projects/{project_id}/music-library/{track_id}",
+    response_model=AssetRead,
+    status_code=201,
+)
+async def add_music_track(
+    project_id: UUID,
+    track_id: str,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> AssetRead:
+    await owned_project_or_404(
+        session,
+        project_id,
+        user.id,
+        required_permission="edit",
+    )
+    asset = await add_music_to_project(
+        session,
+        project_id=project_id,
+        user_id=user.id,
+        track_id=track_id,
+        settings=settings,
+    )
+    return asset_read(asset)
 
 
 @router.get("/projects/{project_id}/assets", response_model=AssetList)

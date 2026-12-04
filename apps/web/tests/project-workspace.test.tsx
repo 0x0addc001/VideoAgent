@@ -655,6 +655,8 @@ describe("ProjectWorkspace", () => {
     );
     expect(screen.getByRole("button", { name: "Characters" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Scenes" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Musics" })).toBeVisible();
+    expect(screen.getByText("Beautiful Dream")).toBeVisible();
     expect(screen.getByRole("button", { name: "Copenhagen canal" })).toBeVisible();
     expect(screen.getByText("Maya")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Description" })).not.toBeInTheDocument();

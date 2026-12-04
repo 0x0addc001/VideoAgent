@@ -150,6 +150,30 @@ function respond(path: string, method: string): Json {
         },
       ],
     };
+  if (path.includes("/music-library/")) {
+    const track = path.split("/").pop() ?? "beautiful-dream";
+    const filename =
+      track === "long-road"
+        ? "mixkit-the-long-road-52.mp3"
+        : "mixkit-beautiful-dream-493.mp3";
+    const title =
+      track === "long-road" ? "The Long Road" : "Beautiful Dream";
+    return {
+      id: `demo-music-${track}`,
+      project_id: DEMO_PROJECT,
+      shot_id: null,
+      kind: "music",
+      filename: `${title}.mp3`,
+      content_type: "audio/mpeg",
+      byte_size: 1024,
+      checksum: "demo",
+      permission: "private",
+      content_url: `${BASE}/media/music/${filename}`,
+      thumbnail_url: `${BASE}/media/music/${filename}`,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+  }
   if (path.endsWith("/asset-selections")) return { items: [] };
   if (path.endsWith("/visual-review/models")) return { items: [] };
   if (path === "providers/models") return { items: [] };

@@ -27,6 +27,7 @@ import {
   Mail,
   MapPin,
   MessageSquareText,
+  Music2,
   Database,
   PanelLeftClose,
   PanelLeftOpen,
@@ -65,6 +66,7 @@ import {
 } from "react";
 import { Link } from "@/i18n/navigation";
 import { resolveApiBaseUrl } from "@/lib/api";
+import { MUSIC_LIBRARY } from "@/lib/music-library";
 import { extractedConversationAttributes } from "@/lib/settings-attributes";
 import { cn } from "@/lib/utils";
 
@@ -286,7 +288,7 @@ type Asset = {
   id: string;
   project_id: string | null;
   shot_id: string | null;
-  kind: "upload" | "generated" | "export" | "cover" | "subtitle";
+  kind: "upload" | "generated" | "export" | "cover" | "subtitle" | "music";
   filename: string;
   content_type: string;
   byte_size: number;
@@ -756,6 +758,9 @@ export function workspaceCopy(locale: string) {
         uploadShotReference: "上传镜头参考素材",
         results: "资产",
         takes: "镜头条",
+        music: "音乐",
+        addMusic: "加入项目",
+        uploadMusic: "上传音乐",
         saveCharacter: "保存",
         sceneName: "场地名称",
         sceneDescription: "场地描述",
@@ -929,6 +934,9 @@ export function workspaceCopy(locale: string) {
         uploadShotReference: "Upload shot reference",
         results: "Assets",
         takes: "Takes",
+        music: "Musics",
+        addMusic: "Add to project",
+        uploadMusic: "Upload music",
         saveCharacter: "Save",
         sceneName: "Scene name",
         sceneDescription: "Scene description",
@@ -1589,6 +1597,8 @@ type AssetsTreeProps = {
   collapsed: boolean;
   copy: ReturnType<typeof workspaceCopy>;
   locale: string;
+  onAddMusic: (trackId: string) => void;
+  onUploadMusic: (file: File) => void;
   onDeleteAsset: (asset: Asset) => void;
   onResizeStart: (event: ReactPointerEvent<HTMLButtonElement>) => void;
   onSelectAsset: (
@@ -1610,6 +1620,8 @@ function AssetsTree({
   collapsed,
   copy,
   locale,
+  onAddMusic,
+  onUploadMusic,
   onDeleteAsset,
   onResizeStart,
   onSelectAsset,
@@ -1626,6 +1638,7 @@ function AssetsTree({
     vision: true,
     character: true,
     scene: true,
+    music: true,
     shots: true,
     finalCuts: true,
   });
@@ -1883,6 +1896,72 @@ function AssetsTree({
                       </div>
                     </div>
                   ))}
+                </div>
+              ) : null}
+
+              {sectionButton("music", copy.music, true)}
+              {sections.music ? (
+                <div className="space-y-1 pl-7">
+                  {MUSIC_LIBRARY.map((track) => (
+                    <div
+                      className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[12px] text-white/58"
+                      key={track.id}
+                    >
+                      <Music2 className="h-4 w-4 shrink-0 text-[#6eb8ff]" />
+                      <span className="min-w-0 flex-1 truncate">
+                        {track.title}
+                      </span>
+                      <button
+                        aria-label={`${copy.addMusic} ${track.title}`}
+                        className="grid size-6 shrink-0 place-items-center rounded-md border border-white/[0.1] text-[#7bc6ff] hover:border-[#1677ff]/45"
+                        onClick={() => onAddMusic(track.id)}
+                        title={copy.addMusic}
+                        type="button"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                  {assets
+                    .filter(
+                      (asset) =>
+                        asset.content_type.startsWith("audio/") &&
+                        asset.kind !== "export",
+                    )
+                    .map((asset) => (
+                      <div
+                        className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[12px] text-white/48"
+                        key={asset.id}
+                      >
+                        <Music2 className="h-4 w-4 shrink-0 text-[#4facff]" />
+                        <span className="min-w-0 flex-1 truncate" title={asset.filename}>
+                          {asset.filename}
+                        </span>
+                        <button
+                          aria-label={locale.startsWith("zh") ? `删除 ${asset.filename}` : `Delete ${asset.filename}`}
+                          className="grid size-6 shrink-0 place-items-center rounded-md text-white/30 hover:text-red-300"
+                          onClick={() => onDeleteAsset(asset)}
+                          type="button"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-[12px] text-[#7bc6ff] hover:bg-white/[0.03]">
+                    <Upload className="h-4 w-4" />
+                    {copy.uploadMusic}
+                    <input
+                      accept="audio/mpeg,audio/wav,audio/x-wav"
+                      aria-label={copy.uploadMusic}
+                      className="hidden"
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        event.currentTarget.value = "";
+                        if (file) onUploadMusic(file);
+                      }}
+                      type="file"
+                    />
+                  </label>
                 </div>
               ) : null}
 
@@ -3841,6 +3920,30 @@ export function ProjectWorkspace({
     }
   }
 
+  async function addProjectMusic(trackId: string) {
+    if (!project || isWorking) return;
+    setIsWorking(true);
+    setActionError(null);
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/projects/${project.id}/music-library/${trackId}`,
+        { method: "POST", credentials: "include" },
+      );
+      if (!response.ok) throw new Error("music-add-failed");
+      const asset = (await response.json()) as Asset;
+      setAssets((current) =>
+        current.some((item) => item.id === asset.id)
+          ? current
+          : [asset, ...current],
+      );
+      setDeliverySoundtrackId(asset.id);
+    } catch {
+      setActionError(t("uploadError"));
+    } finally {
+      setIsWorking(false);
+    }
+  }
+
   async function uploadCharacterAsset(
     character: Character,
     file: File,
@@ -4422,6 +4525,8 @@ export function ProjectWorkspace({
               collapsed={assetsPanelCollapsed}
               copy={copy}
               locale={locale}
+              onAddMusic={(trackId) => void addProjectMusic(trackId)}
+              onUploadMusic={(file) => void uploadVisionAsset(file)}
               onDeleteAsset={(asset) => void deleteProjectAsset(asset)}
               onResizeStart={(event) => beginPaneResize("assets", event)}
               onSelectAsset={(resourceType, resourceId, assetId) =>
