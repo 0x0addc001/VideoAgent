@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy.orm.exc import StaleDataError
 
 from videoagent.agent.graph import StoryboardAgent
 from videoagent.agent.planner import build_storyboard_planner
@@ -90,6 +91,21 @@ def create_app(
         allowed_origins=resolved_settings.allowed_origins,
     )
     application.add_exception_handler(AppError, app_error_handler)  # type: ignore[arg-type]
+
+    async def stale_data_handler(request: Request, exc: StaleDataError) -> JSONResponse:
+        return JSONResponse(
+            status_code=409,
+            content={
+                "error": {
+                    "code": "STORYBOARD_VERSION_CONFLICT",
+                    "message": "This storyboard changed while saving. Reload and retry.",
+                    "details": {},
+                    "requestId": request.headers.get("x-request-id", "unknown"),
+                }
+            },
+        )
+
+    application.add_exception_handler(StaleDataError, stale_data_handler)  # type: ignore[arg-type]
 
     async def storage_error_handler(request: Request, exc: StorageError) -> JSONResponse:
         return JSONResponse(
