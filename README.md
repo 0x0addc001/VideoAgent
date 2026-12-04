@@ -17,9 +17,11 @@ Documentation includes matching editions in both languages.
 
 **Life Moment** is a demo of six shots, one consistent character, three scenes, a build manifest, and a final cut.
 
-[![VideoAgent promotion](docs/assets/videoagent-promo-poster.jpg)](docs/assets/videoagent-promo.mp4)
+[![Watch the VideoAgent promotion on YouTube](docs/assets/youtube-thumbnail.jpg)](https://youtu.be/AdAedW25CkQ)
 
-<video controls preload="metadata" poster="https://0x0addc001.github.io/VideoAgent/media/videoagent-promo-poster.jpg" src="https://0x0addc001.github.io/VideoAgent/media/videoagent-promo.mp4" style="max-width: 100%; border-radius: 12px;"></video>
+**[▶ Watch the promotion on YouTube](https://youtu.be/AdAedW25CkQ)**
+
+<iframe width="100%" height="480" src="https://www.youtube.com/embed/AdAedW25CkQ" title="VideoAgent promo" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen style="max-width: 100%; border: 0; border-radius: 12px; aspect-ratio: 16 / 9;"></iframe>
 
 ## Current Product
 
