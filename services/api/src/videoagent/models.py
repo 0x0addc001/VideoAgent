@@ -389,6 +389,9 @@ class BuildArtifact(Base):
     storage_key: Mapped[str] = mapped_column(String(512))
     checksum: Mapped[str | None] = mapped_column(String(64), nullable=True)
     byte_size: Mapped[int] = mapped_column(Integer, default=0)
+    cache_key: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    provider: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    model: Mapped[str | None] = mapped_column(String(200), nullable=True)
     details: Mapped[dict[str, object]] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 

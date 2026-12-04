@@ -34,7 +34,6 @@ def _cache_key(shot: Any) -> str:
     payload = {
         "shot_id": str(shot.id),
         "index": shot.index,
-        "revision": shot.revision,
         "prompt_en": shot.prompt_en,
         "prompt_zh": shot.prompt_zh,
         "duration_seconds": shot.duration_seconds,
@@ -140,6 +139,31 @@ async def _copy_result(
                 file.write(chunk)
 
 
+async def _cached_artifact(
+    session: AsyncSession,
+    *,
+    project_id: UUID,
+    cache_key: str,
+    media_dir: Path,
+) -> BuildArtifact | None:
+    artifact = await session.scalar(
+        select(BuildArtifact)
+        .join(ProjectBuild, ProjectBuild.id == BuildArtifact.build_id)
+        .where(
+            ProjectBuild.project_id == project_id,
+            ProjectBuild.status == "succeeded",
+            BuildArtifact.cache_key == cache_key,
+        )
+        .order_by(BuildArtifact.created_at.desc())
+        .limit(1)
+    )
+    if artifact is None:
+        return None
+    if not (media_dir / artifact.storage_key).is_file():
+        return None
+    return artifact
+
+
 async def execute_provider_build(
     session: AsyncSession,
     *,
@@ -177,6 +201,49 @@ async def execute_provider_build(
             build.updated_at = utcnow()
             await session.commit()
             return build
+        cache_key = str(item.get("cache_key") or "")
+        cached = (
+            await _cached_artifact(
+                session,
+                project_id=build.project_id,
+                cache_key=cache_key,
+                media_dir=media_dir,
+            )
+            if cache_key
+            else None
+        )
+        if cached is not None:
+            target = media_dir / f"builds/{build.id}/{shot.id}.mp4"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            await asyncio.to_thread(
+                shutil.copyfile,
+                media_dir / cached.storage_key,
+                target,
+            )
+            artifact = BuildArtifact(
+                build_id=build.id,
+                kind=cached.kind,
+                storage_key=f"builds/{build.id}/{shot.id}.mp4",
+                checksum=cached.checksum,
+                byte_size=cached.byte_size,
+                cache_key=cache_key,
+                provider=cached.provider,
+                model=cached.model,
+                details={"shot_id": str(shot.id), "cache_hit": True},
+            )
+            session.add(artifact)
+            await session.flush()
+            artifacts.append(
+                {
+                    "shot_id": str(shot.id),
+                    "artifact_id": str(artifact.id),
+                    "storage_key": artifact.storage_key,
+                    "checksum": artifact.checksum,
+                    "cache_hit": True,
+                }
+            )
+            shot.status = "completed"
+            continue
         request = GenerationRequest(
             shot_id=shot.id,
             prompt=shot.prompt_en,
@@ -218,10 +285,14 @@ async def execute_provider_build(
                 storage_key=f"builds/{build.id}/{shot.id}.mp4",
                 checksum=hashlib.sha256(content).hexdigest(),
                 byte_size=len(content),
+                cache_key=cache_key or None,
+                provider=provider_job.provider,
+                model=request.model,
                 details={
                     "shot_id": str(shot.id),
                     "provider": provider_job.provider,
                     "provider_task_id": provider_job.task_id,
+                    "cache_hit": False,
                 },
             )
             session.add(artifact)
@@ -232,6 +303,7 @@ async def execute_provider_build(
                     "artifact_id": str(artifact.id),
                     "storage_key": artifact.storage_key,
                     "checksum": artifact.checksum,
+                    "cache_hit": False,
                 }
             )
             shot.status = "completed"

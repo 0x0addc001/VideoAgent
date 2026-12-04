@@ -152,3 +152,57 @@ async def test_build_preview_lists_shots_and_artifacts(client):
     assert "Build preview" in response.text
     assert "Download MP4" in response.text
     assert response.text.count("Download MP4") == 2
+
+
+
+@pytest.mark.api
+async def test_second_build_reuses_cached_artifacts_without_provider_calls(client):
+    data = await setup_project(client)
+    project = data["project"]
+    first = (await client.post(f"/api/v1/projects/{project['id']}/builds")).json()
+    first_result = (
+        await client.post(
+            f"/api/v1/projects/{project['id']}/builds/{first['id']}/execute",
+            json={"approved": True},
+        )
+    ).json()
+    assert all(item["cache_hit"] is False for item in first_result["manifest"]["artifacts"])
+
+    credits_before = (await client.get("/api/v1/credits")).json()["credits"]
+    second = (await client.post(f"/api/v1/projects/{project['id']}/builds")).json()
+    second_result = (
+        await client.post(
+            f"/api/v1/projects/{project['id']}/builds/{second['id']}/execute",
+            json={"approved": True},
+        )
+    ).json()
+    credits_after = (await client.get("/api/v1/credits")).json()["credits"]
+
+    assert all(item["cache_hit"] is True for item in second_result["manifest"]["artifacts"])
+    assert credits_after == credits_before
+
+
+@pytest.mark.api
+async def test_editing_one_shot_invalidates_only_that_cache_key(client):
+    data = await setup_project(client)
+    project = data["project"]
+    first = (await client.post(f"/api/v1/projects/{project['id']}/builds")).json()
+    await client.post(
+        f"/api/v1/projects/{project['id']}/builds/{first['id']}/execute",
+        json={"approved": True},
+    )
+
+    shot_id = data["storyboard"]["shots"][0]["id"]
+    await client.patch(
+        f"/api/v1/projects/{project['id']}/storyboard/shots/{shot_id}",
+        json={"prompt_en": "Opening shot, revised"},
+    )
+    second = (await client.post(f"/api/v1/projects/{project['id']}/builds")).json()
+    result = (
+        await client.post(
+            f"/api/v1/projects/{project['id']}/builds/{second['id']}/execute",
+            json={"approved": True},
+        )
+    ).json()
+    hits = [item["cache_hit"] for item in result["manifest"]["artifacts"]]
+    assert hits == [False, True]

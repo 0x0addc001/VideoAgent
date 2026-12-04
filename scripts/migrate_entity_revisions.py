@@ -51,6 +51,25 @@ def main() -> int:
                 )
                 added += 1
                 print(f"added {table}.revision")
+        artifact_table = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='build_artifacts'"
+        ).fetchone()
+        artifact_columns = (
+            {row[1] for row in connection.execute("PRAGMA table_info(build_artifacts)")}
+            if artifact_table
+            else set()
+        )
+        for column, definition in (
+            ("cache_key", "VARCHAR(64)"),
+            ("provider", "VARCHAR(64)"),
+            ("model", "VARCHAR(200)"),
+        ):
+            if artifact_table and column not in artifact_columns:
+                connection.execute(
+                    f"ALTER TABLE build_artifacts ADD COLUMN {column} {definition}"
+                )
+                added += 1
+                print(f"added build_artifacts.{column}")
         connection.commit()
     print(f"done: {added} columns added")
     return 0
