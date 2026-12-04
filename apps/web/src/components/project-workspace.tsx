@@ -2915,6 +2915,53 @@ export function ProjectWorkspace({
     return updated;
   }
 
+  async function runBuild() {
+    if (!project || isWorking || !canEdit) return;
+    if (
+      !window.confirm(
+        locale.startsWith("zh")
+          ? "开始构建会调用视频模型，可能消耗积分。继续？"
+          : "Building may call the video model and consume credits. Continue?",
+      )
+    ) {
+      return;
+    }
+    setIsWorking(true);
+    setActionError(null);
+    try {
+      const created = await fetch(`${API_BASE_URL}/projects/${project.id}/builds`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!created.ok) throw new Error("build-create-failed");
+      const build = (await created.json()) as { id: string };
+      const executed = await fetch(
+        `${API_BASE_URL}/projects/${project.id}/builds/${build.id}/execute`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ approved: true }),
+        },
+      );
+      if (!executed.ok) throw new Error("build-execute-failed");
+      setLatestBuildId(build.id);
+      window.open(
+        `${API_BASE_URL}/projects/${project.id}/builds/${build.id}/preview`,
+        "_blank",
+        "noopener,noreferrer",
+      );
+    } catch {
+      setActionError(
+        locale.startsWith("zh")
+          ? "构建启动失败。"
+          : "The build could not be started.",
+      );
+    } finally {
+      setIsWorking(false);
+    }
+  }
+
   async function useChloeLin() {
     if (!project || isWorking || !canEdit) return;
     setIsWorking(true);
@@ -4439,6 +4486,16 @@ export function ProjectWorkspace({
                     type="button"
                   >
                     {locale.startsWith("zh") ? "使用 Chloe Lin" : "Use Chloe Lin"}
+                  </button>
+                ) : null}
+                {canEdit ? (
+                  <button
+                    className="flex items-center gap-1.5 rounded-lg bg-[#1677ff]/15 px-3 py-2 text-[12px] font-semibold text-[#a8ddff] hover:bg-[#1677ff]/25 disabled:opacity-35"
+                    disabled={isWorking}
+                    onClick={() => void runBuild()}
+                    type="button"
+                  >
+                    {locale.startsWith("zh") ? "构建" : "Build"}
                   </button>
                 ) : null}
                 {canEdit ? (

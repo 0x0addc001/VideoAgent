@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import snapshot from "@/demo/snapshot.json";
 
 type DemoAsset = {
   id: string;
@@ -24,7 +24,7 @@ type DemoVersion = {
   created_at: string;
 };
 type DemoPayload = {
-  project: { id: string; title: string; brief: string };
+  project: { id?: string; title: string; brief: string };
   storyboard: {
     shots: DemoShot[];
     characters: DemoCharacter[];
@@ -36,42 +36,7 @@ type DemoPayload = {
 
 export function DemoShowcase({ locale }: { locale: string }) {
   const zh = locale.startsWith("zh");
-  const [data, setData] = useState<DemoPayload | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/account/demo/project", { credentials: "include" })
-      .then(async (response) => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        return (await response.json()) as DemoPayload;
-      })
-      .then((payload) => {
-        if (!cancelled) setData(payload);
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "demo-failed");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  if (error) {
-    return (
-      <main className="grid min-h-screen place-items-center bg-[#080807] p-8 text-white/60">
-        {zh ? "示例项目暂不可用：" : "Demo unavailable: "} {error}
-      </main>
-    );
-  }
-  if (!data) {
-    return (
-      <main className="grid min-h-screen place-items-center bg-[#080807] p-8 text-white/40">
-        {zh ? "正在加载示例项目…" : "Loading the demo project…"}
-      </main>
-    );
-  }
-
+  const data = snapshot as DemoPayload;
   const assets = data.assets;
   const takesFor = (shotId: string) =>
     assets.filter(
@@ -93,8 +58,13 @@ export function DemoShowcase({ locale }: { locale: string }) {
   const finalCut = assets.find(
     (asset) => asset.kind === "export" && asset.content_type.startsWith("video/"),
   );
-  const fullContent = (id: string) => `/api/account/demo/assets/${id}/content`;
-  const thumb = (id: string) => `/api/account/demo/assets/${id}/thumbnail`;
+  const demoBase =
+    process.env.NEXT_PUBLIC_DEMO_STATIC === "1" ? "/VideoAgent" : "";
+  const fullContent = (asset: DemoAsset) =>
+    asset.content_type.startsWith("video/")
+      ? `${demoBase}/demo/final-cut.mp4`
+      : `${demoBase}/demo/media/${asset.id}.jpg`;
+  const thumb = (id: string) => `${demoBase}/demo/media/${id}.jpg`;
 
   return (
     <main className="min-h-screen bg-[#080807] px-5 py-8 text-white sm:px-10">
@@ -184,7 +154,7 @@ export function DemoShowcase({ locale }: { locale: string }) {
                   {takes.map((take, index) => (
                     <a
                       className="relative block h-16 w-24 overflow-hidden rounded-lg border border-white/10"
-                      href={fullContent(take.id)}
+                      href={fullContent(take)}
                       key={take.id}
                       target="_blank"
                       rel="noreferrer"
@@ -209,7 +179,7 @@ export function DemoShowcase({ locale }: { locale: string }) {
               controls
               poster={thumb(finalCut.id)}
               preload="metadata"
-              src={fullContent(finalCut.id)}
+              src={fullContent(finalCut)}
             />
           </section>
         ) : null}

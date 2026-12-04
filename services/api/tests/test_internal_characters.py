@@ -94,3 +94,14 @@ async def test_chloe_reference_is_automatically_sent_for_a_mentioned_shot(client
     assert executed.status_code == 200
     references = executed.json()["manifest"]["artifacts"][0]["reference_checksums"]
     assert wide_asset["checksum"] in references
+
+
+
+@pytest.mark.unit
+def test_default_reference_percentage_is_half_body():
+    from videoagent.services.project_builds import _reference_percentage
+
+    assert _reference_percentage("A cinematic shot of Chloe") == 50
+    assert _reference_percentage("Close-up portrait of Chloe") == 50
+    assert _reference_percentage("Medium shot of Chloe") == 75
+    assert _reference_percentage("Full body walking shot of Chloe") == 100

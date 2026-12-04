@@ -182,7 +182,7 @@ def _provider_model(provider: VideoProvider, settings: Settings) -> str:
     if name == "wanx":
         return settings.wanx_model
     if name == "pippit":
-        return settings.pippit_video_model or "pippit-default"
+        return settings.pippit_video_model or "Seedance_2.5"
     if name == "comfyui":
         return settings.comfyui_model
     return "default"
@@ -232,7 +232,22 @@ def _reference_percentage(prompt: str) -> int:
         return 50
     if any(word in lower for word in ("medium", "waist", "upper body", "three-quarter", "bust")):
         return 75
-    return 100
+    if any(
+        word in lower
+        for word in (
+            "wide",
+            "full body",
+            "full-body",
+            "walking",
+            "standing",
+            "alley",
+            "rooftop",
+            "crosswalk",
+            "tracking",
+        )
+    ):
+        return 100
+    return 50
 
 
 async def _auto_character_reference(

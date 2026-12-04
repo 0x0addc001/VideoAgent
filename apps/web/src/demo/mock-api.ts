@@ -30,6 +30,9 @@ function project() {
 
 function storyboard() {
   const now = new Date().toISOString();
+  const sceneList = (snapshot.storyboard?.scenes ?? []) as Array<
+    Record<string, unknown>
+  >;
   return {
     id: "demo-storyboard",
     project_id: DEMO_PROJECT,
@@ -47,7 +50,7 @@ function storyboard() {
       index,
       prompt_zh: null,
     })),
-    scenes: (snapshot.storyboard?.scenes ?? []).map((scene, index) => ({
+    scenes: sceneList.map((scene, index) => ({
       ...scene,
       index,
       prompt_zh: null,
