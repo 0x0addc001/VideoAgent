@@ -90,6 +90,7 @@ async def restore_storyboard_version(
     *,
     project_id: UUID,
     version_id: UUID,
+    actor_id: UUID | None = None,
 ) -> StoryboardRead:
     version = await session.scalar(
         select(StoryboardVersion).where(
@@ -137,6 +138,7 @@ async def restore_storyboard_version(
             )
             for scene in snapshot.scenes
         ],
+        actor_id=actor_id,
     )
     for shot, snapshot_shot in zip(restored.shots, snapshot.shots, strict=False):
         shot.status = snapshot_shot.status

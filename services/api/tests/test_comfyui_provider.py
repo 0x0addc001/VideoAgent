@@ -123,9 +123,7 @@ async def test_comfyui_uploads_reference_and_binds_workflow(tmp_path):
         captured["prompt_key"] = request.headers.get("X-API-Key")
         return httpx.Response(200, json={"prompt_id": "prompt-1", "number": 1, "node_errors": {}})
 
-    job = await provider(tmp_path, handler).submit(
-        request(reference_image_paths=[str(image)])
-    )
+    job = await provider(tmp_path, handler).submit(request(reference_image_paths=[str(image)]))
 
     assert job.status == "submitted"
     assert job.task_id == "prompt-1"
@@ -153,9 +151,7 @@ async def test_comfyui_status_materializes_video(tmp_path):
                         "status": {"status_str": "success", "completed": True},
                         "outputs": {
                             "9": {
-                                "gifs": [
-                                    {"filename": "out.mp4", "subfolder": "", "type": "output"}
-                                ]
+                                "gifs": [{"filename": "out.mp4", "subfolder": "", "type": "output"}]
                             }
                         },
                     }
@@ -229,4 +225,5 @@ def test_factory_rejects_unregistered_workflow(tmp_path):
     built = build_video_provider(settings)
     with pytest.raises(ComfyUIWorkflowError):
         import asyncio
+
         asyncio.run(built.submit(request()))

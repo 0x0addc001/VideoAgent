@@ -424,6 +424,46 @@ class StoryboardVersionList(BaseModel):
     items: list[StoryboardVersionRead]
 
 
+class ProjectEventRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    project_id: UUID
+    seq: int
+    type: str
+    actor_id: UUID | None
+    actor_type: str
+    payload: dict[str, object]
+    schema_version: int
+    created_at: datetime
+
+
+class ProjectEventsRead(BaseModel):
+    items: list[ProjectEventRead]
+    next_after: int
+
+
+class ProjectProjectionRead(BaseModel):
+    project_id: UUID
+    last_seq: int
+    project: dict[str, object] | None
+    storyboard: dict[str, object] | None
+
+
+class ProjectSnapshotRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    project_id: UUID
+    seq: int
+    state_version: int
+    created_at: datetime
+
+
+class ProjectSnapshotList(BaseModel):
+    items: list[ProjectSnapshotRead]
+
+
 class ProjectProgressRead(BaseModel):
     percent: int = Field(ge=0, le=100)
     workflow_stage: WorkflowStage

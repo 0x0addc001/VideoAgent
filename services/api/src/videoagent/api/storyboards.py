@@ -21,6 +21,7 @@ from videoagent.schemas import (
 from videoagent.services.storyboards import (
     load_storyboard,
     owned_project_or_404,
+    record_storyboard_event,
 )
 from videoagent.services.storyboards import reorder_storyboard as reorder_storyboard_service
 from videoagent.services.storyboards import replace_storyboard as replace_storyboard_service
@@ -64,6 +65,7 @@ async def replace_storyboard(
         payload.shots,
         payload.characters,
         payload.scenes,
+        actor_id=user.id,
     )
     await session.commit()
     return StoryboardRead.model_validate(storyboard)
@@ -77,7 +79,12 @@ async def reorder_storyboard(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> StoryboardRead:
     await owned_project_or_404(session, project_id, user.id)
-    storyboard = await reorder_storyboard_service(session, project_id, payload.shot_ids)
+    storyboard = await reorder_storyboard_service(
+        session,
+        project_id,
+        payload.shot_ids,
+        actor_id=user.id,
+    )
     await session.commit()
     return StoryboardRead.model_validate(storyboard)
 
@@ -108,6 +115,15 @@ async def update_shot(
         )
     for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(shot, field, value)
+    await session.flush()
+    saved = await load_storyboard(session, project_id)
+    if saved is not None:
+        await record_storyboard_event(
+            session,
+            project_id=project_id,
+            storyboard=saved,
+            actor_id=user.id,
+        )
     await session.commit()
     await session.refresh(shot)
     return ShotRead.model_validate(shot)
@@ -139,6 +155,15 @@ async def update_character(
         )
     for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(character, field, value)
+    await session.flush()
+    saved = await load_storyboard(session, project_id)
+    if saved is not None:
+        await record_storyboard_event(
+            session,
+            project_id=project_id,
+            storyboard=saved,
+            actor_id=user.id,
+        )
     await session.commit()
     await session.refresh(character)
     return CharacterRead.model_validate(character)
@@ -167,6 +192,15 @@ async def update_scene(
         )
     for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(scene, field, value)
+    await session.flush()
+    saved = await load_storyboard(session, project_id)
+    if saved is not None:
+        await record_storyboard_event(
+            session,
+            project_id=project_id,
+            storyboard=saved,
+            actor_id=user.id,
+        )
     await session.commit()
     await session.refresh(scene)
     return SceneRead.model_validate(scene)

@@ -396,6 +396,7 @@ async def create_agent_message(
         plan.storyboard.shots,
         plan.storyboard.characters,
         plan.storyboard.scenes,
+        actor_id=user.id,
     )
     await reporter.emit(
         "state",

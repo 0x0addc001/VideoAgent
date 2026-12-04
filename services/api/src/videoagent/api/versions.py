@@ -69,4 +69,5 @@ async def restore_version(
         session,
         project_id=project_id,
         version_id=version_id,
+        actor_id=user.id,
     )

@@ -140,9 +140,7 @@ class ComfyUIProvider:
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         if not base_url:
-            raise ComfyUINotConfigured(
-                "Set VIDEOAGENT_COMFYUI_BASE_URL to the ComfyUI server URL."
-            )
+            raise ComfyUINotConfigured("Set VIDEOAGENT_COMFYUI_BASE_URL to the ComfyUI server URL.")
         self._base_url = base_url.rstrip("/")
         self._api_key = api_key
         self._api_key_header = api_key_header
@@ -179,9 +177,7 @@ class ComfyUIProvider:
         model = request.model or self._default_model
         spec = registry.get(model) or registry.get(self._default_model)
         if spec is None:
-            raise ComfyUIWorkflowError(
-                f"No ComfyUI workflow is registered for model {model!r}."
-            )
+            raise ComfyUIWorkflowError(f"No ComfyUI workflow is registered for model {model!r}.")
         return spec
 
     def _headers(self) -> dict[str, str]:

@@ -434,6 +434,7 @@ async def decide_workflow(
             plan.storyboard.shots,
             plan.storyboard.characters,
             plan.storyboard.scenes,
+            actor_id=user.id,
         )
         shot_summary = "\n".join(
             f"{index + 1}. {shot.description}" for index, shot in enumerate(storyboard.shots)
@@ -487,6 +488,7 @@ async def decide_workflow(
             plan.storyboard.shots,
             plan.storyboard.characters,
             plan.storyboard.scenes,
+            actor_id=user.id,
         )
         assistant_content = plan.assistant_message
         workflow.stage = target_stage

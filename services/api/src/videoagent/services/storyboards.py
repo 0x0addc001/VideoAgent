@@ -16,13 +16,14 @@ from videoagent.models import (
     Shot,
     Storyboard,
 )
-from videoagent.schemas import CharacterInput, SceneInput, ShotInput
+from videoagent.schemas import CharacterInput, SceneInput, ShotInput, StoryboardRead
 from videoagent.services.naming import (
     character_label,
     compact_name,
     is_generic,
     sanitize_name,
 )
+from videoagent.services.project_events import append_project_event
 
 
 async def project_access_permission(
@@ -98,12 +99,32 @@ async def load_storyboard(
     return result.scalar_one_or_none()
 
 
+async def record_storyboard_event(
+    session: AsyncSession,
+    *,
+    project_id: UUID,
+    storyboard: Storyboard,
+    actor_id: UUID | None = None,
+    event_type: str = "storyboard.replaced",
+) -> None:
+    payload = {"storyboard": StoryboardRead.model_validate(storyboard).model_dump(mode="json")}
+    await append_project_event(
+        session,
+        project_id=project_id,
+        event_type=event_type,
+        payload=payload,
+        actor_id=actor_id,
+    )
+
+
 async def replace_storyboard(
     session: AsyncSession,
     project_id: UUID,
     shots: list[ShotInput],
     characters: list[CharacterInput] | None = None,
     scenes: list[SceneInput] | None = None,
+    *,
+    actor_id: UUID | None = None,
 ) -> Storyboard:
     storyboard = await load_storyboard(session, project_id)
     if storyboard is None:
@@ -232,6 +253,12 @@ async def replace_storyboard(
     saved = await load_storyboard(session, project_id)
     if saved is None:
         raise RuntimeError("storyboard disappeared after replacement")
+    await record_storyboard_event(
+        session,
+        project_id=project_id,
+        storyboard=saved,
+        actor_id=actor_id,
+    )
     return saved
 
 
@@ -239,6 +266,8 @@ async def reorder_storyboard(
     session: AsyncSession,
     project_id: UUID,
     shot_ids: list[UUID],
+    *,
+    actor_id: UUID | None = None,
 ) -> Storyboard:
     storyboard = await load_storyboard(session, project_id)
     if storyboard is None:
@@ -267,4 +296,10 @@ async def reorder_storyboard(
     reordered = await load_storyboard(session, project_id)
     if reordered is None:
         raise RuntimeError("storyboard disappeared after reordering")
+    await record_storyboard_event(
+        session,
+        project_id=project_id,
+        storyboard=reordered,
+        actor_id=actor_id,
+    )
     return reordered

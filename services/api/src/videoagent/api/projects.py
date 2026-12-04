@@ -14,6 +14,7 @@ from videoagent.models import (
     User,
 )
 from videoagent.schemas import ProjectCreate, ProjectList, ProjectRead, ProjectUpdate
+from videoagent.services.project_events import append_project_event
 from videoagent.services.storyboards import (
     owned_project_or_404,
     project_access_permission,
@@ -82,6 +83,13 @@ async def create_project(
             status="awaiting_approval",
         )
     )
+    await append_project_event(
+        session,
+        project_id=project.id,
+        event_type="project.created",
+        payload={"project": ProjectRead.model_validate(project).model_dump(mode="json")},
+        actor_id=user.id,
+    )
     await session.commit()
     await session.refresh(project)
     return ProjectRead.model_validate(project)
@@ -118,6 +126,14 @@ async def rename_project(
     if payload.brief is not None:
         project.brief = payload.brief.strip()
     session.add(project)
+    await session.flush()
+    await append_project_event(
+        session,
+        project_id=project.id,
+        event_type="project.updated",
+        payload={"project": ProjectRead.model_validate(project).model_dump(mode="json")},
+        actor_id=user.id,
+    )
     await session.commit()
     await session.refresh(project)
     return ProjectRead.model_validate(project)

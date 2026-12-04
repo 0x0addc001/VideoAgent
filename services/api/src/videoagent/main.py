@@ -21,6 +21,7 @@ from videoagent.api.evaluation import router as evaluation_router
 from videoagent.api.generation import router as generation_router
 from videoagent.api.health import router as health_router
 from videoagent.api.hots import router as hots_router
+from videoagent.api.project_events import router as project_events_router
 from videoagent.api.projects import router as projects_router
 from videoagent.api.providers import router as providers_router
 from videoagent.api.scenes import router as scenes_router
@@ -110,6 +111,7 @@ def create_app(
     application.include_router(credits_router, prefix=resolved_settings.api_prefix)
     application.include_router(demo_router, prefix=resolved_settings.api_prefix)
     application.include_router(projects_router, prefix=resolved_settings.api_prefix)
+    application.include_router(project_events_router, prefix=resolved_settings.api_prefix)
     application.include_router(storyboards_router, prefix=resolved_settings.api_prefix)
     application.include_router(versions_router, prefix=resolved_settings.api_prefix)
     application.include_router(characters_router, prefix=resolved_settings.api_prefix)
