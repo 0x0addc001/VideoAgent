@@ -467,6 +467,22 @@ class ProjectSnapshotList(BaseModel):
     items: list[ProjectSnapshotRead]
 
 
+class ProjectBuildRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    project_id: UUID
+    project_seq: int
+    storyboard_version: int
+    status: str
+    manifest: dict[str, object]
+    created_at: datetime
+
+
+class ProjectBuildList(BaseModel):
+    items: list[ProjectBuildRead]
+
+
 class ProjectProgressRead(BaseModel):
     percent: int = Field(ge=0, le=100)
     workflow_stage: WorkflowStage
