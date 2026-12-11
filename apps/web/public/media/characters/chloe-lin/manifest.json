@@ -9,6 +9,13 @@
     "wardrobe": "gray fitted t-shirt, blue jeans, gray canvas sneakers",
     "prompt_en": "Chloe Lin, a consistent East Asian woman in her early 30s, warm and curious expression, natural skin texture, understated creative-director wardrobe, cinematic portrait lighting, stable identity across shots."
   },
+  "voice": {
+    "reference_file": "voice-reference.mp3",
+    "source": "chloe-self-intro.mp4",
+    "provider": "pixverse",
+    "mode": "voice_cloning",
+    "subtitles_in_source": false
+  },
   "references": [
     {
       "key": "chloe-100",
