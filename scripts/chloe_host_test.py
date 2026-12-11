@@ -73,25 +73,49 @@ async def generate(base_url: str, api_key: str, output: Path) -> Path:
     raise SystemExit("HappyWan job timed out")
 
 
-def make_pip(source: Path, output: Path) -> Path:
-    """Put Chloe in the upper-right and leave the slide area empty."""
-    subprocess.run(
-        [
-            "ffmpeg",
-            "-y",
+def make_pip(source: Path, output: Path, background: Path | None = None) -> Path:
+    """Put Chloe in the upper-right of a 1920x1080 slide or placeholder."""
+    if background is not None:
+        inputs = [
+            "-loop",
+            "1",
+            "-i",
+            str(background),
+            "-i",
+            str(source),
+        ]
+        filters = (
+            "[0:v]scale=1920:1080:force_original_aspect_ratio=decrease,"
+            "pad=1920:1080:(ow-iw)/2:(oh-ih)/2,setsar=1[bg];"
+            "[1:v]scale=480:270:force_original_aspect_ratio=decrease[pip];"
+            "[bg][pip]overlay=W-w-60:60:shortest=1[out]"
+        )
+    else:
+        inputs = [
             "-f",
             "lavfi",
             "-i",
             "color=c=0x11100d:s=1920x1080:r=24",
             "-i",
             str(source),
-            "-filter_complex",
+        ]
+        filters = (
             "[1:v]scale=480:270:force_original_aspect_ratio=decrease[pip];"
-            "[0:v][pip]overlay=W-w-60:60:shortest=1[out]",
+            "[0:v][pip]overlay=W-w-60:60:shortest=1[out]"
+        )
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            *inputs,
+            "-filter_complex",
+            filters,
             "-map",
             "[out]",
             "-t",
             "45",
+            "-r",
+            "24",
             "-c:v",
             "libx264",
             "-pix_fmt",
@@ -113,6 +137,12 @@ def main() -> None:
         type=Path,
         default=Path("docs/demo/media/chloe-host-45s.mp4"),
     )
+    parser.add_argument(
+        "--background",
+        type=Path,
+        default=None,
+        help="Optional 16:9 slide used behind the upper-right PiP host.",
+    )
     args = parser.parse_args()
     if not args.base_url or not args.api_key:
         raise SystemExit(
@@ -120,7 +150,7 @@ def main() -> None:
         )
     full = asyncio.run(generate(args.base_url, args.api_key, args.output))
     pip = args.output.with_name("chloe-host-pip-45s.mp4")
-    make_pip(full, pip)
+    make_pip(full, pip, args.background)
     print(f"full: {full}\npip: {pip}")
 
 
