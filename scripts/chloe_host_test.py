@@ -133,6 +133,50 @@ def make_pip(source: Path, output: Path, background: Path | None = None) -> Path
     return output
 
 
+def make_replacement(source: Path, output: Path, background: Path) -> Path:
+    """Replace the AINews paper-image card, not merely overlay on top of it.
+
+    ``background`` must be the slide rendered without its ``img.news`` node.
+    The paper card is 420x260 at right:40/top:130; the 10px white frame is
+    recreated around the 400x240 host video.
+    """
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-loop",
+            "1",
+            "-i",
+            str(background),
+            "-i",
+            str(source),
+            "-filter_complex",
+            "[1:v]scale=400:240:force_original_aspect_ratio=increase,"
+            "crop=400:240,pad=420:260:10:10:white[pip];"
+            "[0:v][pip]overlay=1460:130:shortest=1[out]",
+            "-map",
+            "[out]",
+            "-map",
+            "1:a?",
+            "-t",
+            "45",
+            "-r",
+            "24",
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
+            str(output),
+        ],
+        check=True,
+    )
+    return output
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--base-url", default=os.getenv("VIDEOAGENT_HAPPYWAN_BASE_URL"))
@@ -155,7 +199,10 @@ def main() -> None:
         )
     full = asyncio.run(generate(args.base_url, args.api_key, args.output))
     pip = args.output.with_name("chloe-host-pip-45s.mp4")
-    make_pip(full, pip, args.background)
+    if args.background:
+        make_replacement(full, pip, args.background)
+    else:
+        make_pip(full, pip)
     print(f"full: {full}\npip: {pip}")
 
 
