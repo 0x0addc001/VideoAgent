@@ -223,7 +223,10 @@ video with `reference_image`.
 ```env
 VIDEOAGENT_VIDEO_PROVIDER=happywan
 VIDEOAGENT_HAPPYWAN_API_KEY=sk-...
-VIDEOAGENT_HAPPYWAN_BASE_URL=https://{WorkspaceId}.cn-hongkong.maas.aliyuncs.com
+VIDEOAGENT_HAPPYWAN_WORKSPACE_ID=ws-...
+VIDEOAGENT_HAPPYWAN_REGION=cn-hongkong
+# Or override with a full domain:
+# VIDEOAGENT_HAPPYWAN_BASE_URL=https://{WorkspaceId}.cn-hongkong.maas.aliyuncs.com
 VIDEOAGENT_HAPPYWAN_MODEL=happywan
 VIDEOAGENT_HAPPYWAN_RESOLUTION=720P
 VIDEOAGENT_HAPPYWAN_TIMEOUT_SECONDS=300

@@ -27,15 +27,27 @@ def build_comfyui_provider(settings: Settings) -> ComfyUIProvider:
     )
 
 
+def happywan_base_url(settings: Settings) -> str | None:
+    if settings.happywan_base_url:
+        return settings.happywan_base_url.rstrip("/")
+    if settings.happywan_workspace_id:
+        return (
+            f"https://{settings.happywan_workspace_id}."
+            f"{settings.happywan_region}.maas.aliyuncs.com"
+        )
+    return None
+
+
 def build_happywan_provider(settings: Settings) -> HappyWanVideoProvider:
-    if not settings.happywan_base_url:
+    base_url = happywan_base_url(settings)
+    if not base_url:
         raise ValueError(
-            "Set VIDEOAGENT_HAPPYWAN_BASE_URL to the workspace-scoped "
-            "Model Studio endpoint before selecting happywan."
+            "Set VIDEOAGENT_HAPPYWAN_WORKSPACE_ID or "
+            "VIDEOAGENT_HAPPYWAN_BASE_URL before selecting happywan."
         )
     return HappyWanVideoProvider(
         api_key=settings.happywan_api_key or settings.wanx_api_key,
-        base_url=settings.happywan_base_url,
+        base_url=base_url,
         model=settings.happywan_model,
         resolution=settings.happywan_resolution,
         timeout_seconds=settings.happywan_timeout_seconds,

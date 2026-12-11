@@ -59,3 +59,17 @@ async def test_happywan_supports_45_seconds_and_reference_media(tmp_path):
     completed = await provider.status(submitted.task_id)
     assert completed.status == "succeeded"
     assert completed.result_url == "https://example.com/host.mp4"
+
+
+def test_happywan_derives_workspace_endpoint_from_id():
+    from videoagent.config import Settings
+    from videoagent.providers.factory import happywan_base_url
+
+    settings = Settings(
+        happywan_workspace_id="ws-demo",
+        happywan_region="cn-hongkong",
+        happywan_base_url=None,
+    )
+    assert happywan_base_url(settings) == (
+        "https://ws-demo.cn-hongkong.maas.aliyuncs.com"
+    )

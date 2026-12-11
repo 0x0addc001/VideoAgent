@@ -267,7 +267,10 @@ VIDEOAGENT_WANX_TIMEOUT_SECONDS=300</code></pre>
 <p>HappyWan shares Wanx's async task protocol but requires a <strong>workspace-scoped</strong> Model Studio domain; <code>dashscope.aliyuncs.com</code> is not accepted. A single clip can be up to 45 seconds and can use reference images, videos and audio. This integration currently covers text/image to video with <code>reference_image</code>.</p>
 <pre><code class="language-env">VIDEOAGENT_VIDEO_PROVIDER=happywan
 VIDEOAGENT_HAPPYWAN_API_KEY=sk-...
-VIDEOAGENT_HAPPYWAN_BASE_URL=https://{WorkspaceId}.cn-hongkong.maas.aliyuncs.com
+VIDEOAGENT_HAPPYWAN_WORKSPACE_ID=ws-...
+VIDEOAGENT_HAPPYWAN_REGION=cn-hongkong
+# Or override with a full domain:
+# VIDEOAGENT_HAPPYWAN_BASE_URL=https://{WorkspaceId}.cn-hongkong.maas.aliyuncs.com
 VIDEOAGENT_HAPPYWAN_MODEL=happywan
 VIDEOAGENT_HAPPYWAN_RESOLUTION=720P
 VIDEOAGENT_HAPPYWAN_TIMEOUT_SECONDS=300</code></pre>

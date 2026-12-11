@@ -69,6 +69,8 @@ class Settings(BaseSettings):
     wanx_resolution: str | None = None
     wanx_timeout_seconds: int = Field(default=300, ge=10, le=1800)
     happywan_api_key: str | None = None
+    happywan_workspace_id: str | None = None
+    happywan_region: str = "cn-hongkong"
     happywan_base_url: str | None = None
     happywan_model: str = "happywan"
     happywan_resolution: str | None = None

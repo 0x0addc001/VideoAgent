@@ -206,7 +206,10 @@ HappyWan 与 Wanx 共用异步任务协议，但必须使用**业务空间专属
 ```env
 VIDEOAGENT_VIDEO_PROVIDER=happywan
 VIDEOAGENT_HAPPYWAN_API_KEY=sk-...
-VIDEOAGENT_HAPPYWAN_BASE_URL=https://{WorkspaceId}.cn-hongkong.maas.aliyuncs.com
+VIDEOAGENT_HAPPYWAN_WORKSPACE_ID=ws-...
+VIDEOAGENT_HAPPYWAN_REGION=cn-hongkong
+# 也可直接用完整域名覆盖：
+# VIDEOAGENT_HAPPYWAN_BASE_URL=https://{WorkspaceId}.cn-hongkong.maas.aliyuncs.com
 VIDEOAGENT_HAPPYWAN_MODEL=happywan
 VIDEOAGENT_HAPPYWAN_RESOLUTION=720P
 VIDEOAGENT_HAPPYWAN_TIMEOUT_SECONDS=300

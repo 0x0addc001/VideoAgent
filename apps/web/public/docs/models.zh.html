@@ -257,7 +257,10 @@ VIDEOAGENT_WANX_TIMEOUT_SECONDS=300</code></pre>
 <p>HappyWan 与 Wanx 共用异步任务协议，但必须使用<strong>业务空间专属域名</strong>，不能走 <code>dashscope.aliyuncs.com</code>。单段时长上限 45 秒，支持参考图、参考视频和参考音频； 本项目当前只接通文生/图生视频和 <code>reference_image</code>。</p>
 <pre><code class="language-env">VIDEOAGENT_VIDEO_PROVIDER=happywan
 VIDEOAGENT_HAPPYWAN_API_KEY=sk-...
-VIDEOAGENT_HAPPYWAN_BASE_URL=https://{WorkspaceId}.cn-hongkong.maas.aliyuncs.com
+VIDEOAGENT_HAPPYWAN_WORKSPACE_ID=ws-...
+VIDEOAGENT_HAPPYWAN_REGION=cn-hongkong
+# 也可直接用完整域名覆盖：
+# VIDEOAGENT_HAPPYWAN_BASE_URL=https://{WorkspaceId}.cn-hongkong.maas.aliyuncs.com
 VIDEOAGENT_HAPPYWAN_MODEL=happywan
 VIDEOAGENT_HAPPYWAN_RESOLUTION=720P
 VIDEOAGENT_HAPPYWAN_TIMEOUT_SECONDS=300</code></pre>
