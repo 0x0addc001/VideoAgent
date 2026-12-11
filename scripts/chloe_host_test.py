@@ -57,7 +57,7 @@ async def generate(base_url: str, api_key: str, output: Path) -> Path:
     )
     job = await provider.submit(request)
     print(f"submitted: {job.task_id}", flush=True)
-    for _ in range(120):
+    for _ in range(360):
         await asyncio.sleep(10)
         job = await provider.status(job.task_id)
         print(f"status: {job.status}", flush=True)
@@ -70,7 +70,7 @@ async def generate(base_url: str, api_key: str, output: Path) -> Path:
             return output
         if job.status in {"failed", "cancelled"}:
             raise SystemExit(f"HappyWan job failed: {job}")
-    raise SystemExit("HappyWan job timed out")
+    raise SystemExit("HappyWan job timed out after 60 minutes")
 
 
 def make_pip(source: Path, output: Path, background: Path | None = None) -> Path:
@@ -120,7 +120,12 @@ def make_pip(source: Path, output: Path, background: Path | None = None) -> Path
             "libx264",
             "-pix_fmt",
             "yuv420p",
-            "-an",
+            "-map",
+            "1:a?",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
             str(output),
         ],
         check=True,
