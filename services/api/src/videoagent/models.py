@@ -180,6 +180,11 @@ class Project(Base):
         cascade="all, delete-orphan",
         uselist=False,
     )
+    timeline: Mapped["ProjectTimeline | None"] = relationship(
+        back_populates="project",
+        cascade="all, delete-orphan",
+        uselist=False,
+    )
 
 
 class Storyboard(Base):
@@ -216,6 +221,29 @@ class Storyboard(Base):
         cascade="all, delete-orphan",
         order_by="Scene.index",
     )
+
+
+class ProjectTimeline(Base):
+    __tablename__ = "project_timelines"
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
+    project_id: Mapped[UUID] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"),
+        unique=True,
+        index=True,
+    )
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    __mapper_args__ = {"version_id_col": version}
+    spec: Mapped[dict[str, object]] = mapped_column(JSON, default=dict)
+    checksum: Mapped[str] = mapped_column(String(64), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utcnow,
+        onupdate=utcnow,
+    )
+
+    project: Mapped[Project] = relationship(back_populates="timeline")
 
 
 class Character(Base):

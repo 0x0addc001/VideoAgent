@@ -325,6 +325,36 @@ type ProjectCollaboration = {
   created_at: string;
 };
 
+type TimelineClip = {
+  id: string;
+  start: number;
+  duration: number;
+  source: {
+    type: string;
+    text?: string;
+    shot_id?: string;
+    asset_id?: string;
+  };
+};
+
+type TimelineTrack = {
+  id: string;
+  type: "video" | "overlay" | "audio";
+  clips: TimelineClip[];
+};
+
+type TimelinePayload = {
+  project_id: string;
+  version: number;
+  checksum: string;
+  spec: {
+    version: number;
+    canvas: { width: number; height: number; fps: number };
+    tracks: TimelineTrack[];
+  };
+  updated_at: string;
+};
+
 type VisualReviewMetricKey =
   | "character_consistency"
   | "style_consistency"
@@ -2195,6 +2225,11 @@ export function ProjectWorkspace({
   const [storyboard, setStoryboard] = useState<Storyboard | null>(null);
   const [storyboardEtag, setStoryboardEtag] = useState<string | null>(null);
   const [latestBuildId, setLatestBuildId] = useState<string | null>(null);
+  const [timelineOpen, setTimelineOpen] = useState(false);
+  const [timeline, setTimeline] = useState<TimelinePayload | null>(null);
+  const [timelineTitle, setTimelineTitle] = useState("AI Breakfast");
+  const [timelineBusy, setTimelineBusy] = useState(false);
+  const [timelineError, setTimelineError] = useState<string | null>(null);
   const [storyboardVersions, setStoryboardVersions] = useState<
     StoryboardVersion[]
   >([]);
@@ -2992,6 +3027,86 @@ export function ProjectWorkspace({
     const updated = (await response.json()) as Shot;
     replaceShot(updated);
     return updated;
+  }
+
+  async function openTimeline() {
+    if (!project) return;
+    setTimelineOpen(true);
+    setTimelineBusy(true);
+    setTimelineError(null);
+    try {
+      const response = await fetch(`${API_BASE_URL}/projects/${project.id}/timeline`, {
+        credentials: "include",
+      });
+      if (!response.ok) throw new Error("timeline-load-failed");
+      setTimeline((await response.json()) as TimelinePayload);
+    } catch {
+      setTimelineError(
+        locale.startsWith("zh") ? "时间线加载失败。" : "The timeline could not be loaded.",
+      );
+    } finally {
+      setTimelineBusy(false);
+    }
+  }
+
+  async function addTimelineTitle() {
+    if (!project || !timeline || timelineBusy) return;
+    const title = timelineTitle.trim();
+    if (!title) return;
+    setTimelineBusy(true);
+    setTimelineError(null);
+    try {
+      const spec = structuredClone(timeline.spec);
+      let overlay = spec.tracks.find((track) => track.type === "overlay");
+      if (!overlay) {
+        overlay = { id: "overlay-text", type: "overlay", clips: [] };
+        spec.tracks.push(overlay);
+      }
+      overlay.clips.push({
+        id: `title-${Date.now()}`,
+        start: 0,
+        duration: 3,
+        source: { type: "text", text: title },
+      });
+      const response = await fetch(`${API_BASE_URL}/projects/${project.id}/timeline`, {
+        method: "PUT",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          spec,
+          expected_version: timeline.version,
+        }),
+      });
+      if (!response.ok) throw new Error("timeline-save-failed");
+      setTimeline((await response.json()) as TimelinePayload);
+    } catch {
+      setTimelineError(
+        locale.startsWith("zh") ? "标题添加失败。" : "The title could not be added.",
+      );
+    } finally {
+      setTimelineBusy(false);
+    }
+  }
+
+  async function renderTimeline() {
+    if (!project || timelineBusy) return;
+    setTimelineBusy(true);
+    setTimelineError(null);
+    try {
+      const response = await fetch(`${API_BASE_URL}/projects/${project.id}/timeline/render`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!response.ok) throw new Error("timeline-render-failed");
+      const result = (await response.json()) as { content_url: string };
+      window.open(new URL(result.content_url, API_BASE_URL).toString(), "_blank", "noopener,noreferrer");
+    } catch {
+      setTimelineError(
+        locale.startsWith("zh") ? "时间线渲染失败。" : "The timeline could not be rendered.",
+      );
+    } finally {
+      setTimelineBusy(false);
+    }
   }
 
   async function runBuild() {
@@ -4591,6 +4706,16 @@ export function ProjectWorkspace({
                     type="button"
                   >
                     {locale.startsWith("zh") ? "使用 Chloe Lin" : "Use Chloe Lin"}
+                  </button>
+                ) : null}
+                {canEdit ? (
+                  <button
+                    className="flex items-center gap-1.5 rounded-lg border border-white/[0.1] px-3 py-2 text-[12px] font-medium text-white/62 hover:border-[#1677ff]/35 hover:text-white disabled:opacity-35"
+                    onClick={() => void openTimeline()}
+                    type="button"
+                  >
+                    <Film className="h-4 w-4" />
+                    {locale.startsWith("zh") ? "时间线" : "Timeline"}
                   </button>
                 ) : null}
                 {canEdit ? (
@@ -6538,6 +6663,95 @@ export function ProjectWorkspace({
         </div>
       ) : null}
 
+      {timelineOpen ? (
+        <div className="fixed inset-0 z-[90] grid place-items-center bg-black/65 p-4 backdrop-blur-sm">
+          <section className="max-h-[88dvh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-white/10 bg-[#11100d] p-5 shadow-2xl">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#7bc6ff]">
+                  {locale.startsWith("zh") ? "时间线编辑器" : "Timeline editor"}
+                </p>
+                <h2 className="mt-1 text-lg font-semibold">
+                  {timeline ? `v${timeline.version} · ${timeline.checksum.slice(0, 8)}` : "Timeline"}
+                </h2>
+              </div>
+              <button
+                aria-label={locale.startsWith("zh") ? "关闭时间线" : "Close timeline"}
+                className="grid size-8 place-items-center rounded-lg border border-white/10 text-white/55 hover:text-white"
+                onClick={() => setTimelineOpen(false)}
+                type="button"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {timelineError ? (
+              <p className="mt-3 rounded-lg border border-red-400/20 bg-red-400/10 px-3 py-2 text-[12px] text-red-200">
+                {timelineError}
+              </p>
+            ) : null}
+            {timelineBusy && !timeline ? (
+              <p className="mt-6 text-[13px] text-white/45">
+                {locale.startsWith("zh") ? "正在加载…" : "Loading…"}
+              </p>
+            ) : null}
+            {timeline ? (
+              <>
+                <div className="mt-5 space-y-3">
+                  {timeline.spec.tracks.map((track) => (
+                    <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3" key={track.id}>
+                      <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.12em] text-white/35">
+                        <span>{track.type}</span>
+                        <span>{track.clips.length} clips</span>
+                      </div>
+                      <div className="mt-2 flex min-h-8 gap-1 overflow-x-auto">
+                        {track.clips.map((clip) => (
+                          <div
+                            className="flex min-w-24 items-center rounded-md border border-[#1677ff]/25 bg-[#1677ff]/10 px-2 py-1 text-[11px] text-[#b9e1ff]"
+                            key={clip.id}
+                            title={`${clip.source.type} · ${clip.start}s–${clip.start + clip.duration}s`}
+                          >
+                            {clip.source.text || clip.source.type}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-5 flex flex-wrap items-end gap-2">
+                  <label className="min-w-56 flex-1 text-[11px] text-white/38">
+                    <span>{locale.startsWith("zh") ? "添加标题卡" : "Add title card"}</span>
+                    <input
+                      className="mt-1 w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-[13px] text-white outline-none"
+                      onChange={(event) => setTimelineTitle(event.target.value)}
+                      value={timelineTitle}
+                    />
+                  </label>
+                  <button
+                    className="rounded-lg border border-[#1677ff]/30 px-3 py-2 text-[12px] font-semibold text-[#a8ddff] disabled:opacity-35"
+                    disabled={timelineBusy || !timelineTitle.trim()}
+                    onClick={() => void addTimelineTitle()}
+                    type="button"
+                  >
+                    <Plus className="mr-1 inline h-3.5 w-3.5" />
+                    {locale.startsWith("zh") ? "添加" : "Add"}
+                  </button>
+                  <button
+                    className="rounded-lg bg-[#1677ff] px-3 py-2 text-[12px] font-semibold text-white disabled:opacity-35"
+                    disabled={timelineBusy}
+                    onClick={() => void renderTimeline()}
+                    type="button"
+                  >
+                    {timelineBusy ? (
+                      <LoaderCircle className="mr-1 inline h-3.5 w-3.5 animate-spin" />
+                    ) : null}
+                    {locale.startsWith("zh") ? "渲染时间线" : "Render timeline"}
+                  </button>
+                </div>
+              </>
+            ) : null}
+          </section>
+        </div>
+      ) : null}
     </main>
   );
 }

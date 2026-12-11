@@ -5,6 +5,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
+from videoagent.services.timeline_ir import TimelineSpec
+
 SupportedLocale = Literal["en", "zh-CN"]
 
 
@@ -661,6 +663,25 @@ class AssetRead(BaseModel):
 
 class AssetList(BaseModel):
     items: list[AssetRead]
+
+
+class TimelineRead(BaseModel):
+    project_id: UUID
+    version: int
+    checksum: str
+    spec: TimelineSpec
+    updated_at: datetime
+
+
+class TimelineUpdate(BaseModel):
+    spec: TimelineSpec
+    expected_version: int | None = Field(default=None, ge=1)
+
+
+class TimelineRenderRead(BaseModel):
+    asset_id: UUID
+    content_url: str
+    filename: str
 
 
 class InternalCharacterApplyRead(BaseModel):
