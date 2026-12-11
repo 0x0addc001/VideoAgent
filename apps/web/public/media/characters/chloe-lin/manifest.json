@@ -18,6 +18,21 @@
   },
   "references": [
     {
+      "key": "chloe-podcast-host",
+      "file": "chloe-podcast-host.jpg",
+      "role": "podcast_host",
+      "width": 1728,
+      "height": 2304,
+      "use": [
+        "podcast host",
+        "AINews host",
+        "talking head",
+        "vertical/square crop",
+        "face reference"
+      ],
+      "preferred_for_host": true
+    },
+    {
       "key": "chloe-100",
       "file": "chloe-100%.jpeg",
       "role": "full_body",
@@ -28,7 +43,8 @@
         "wide shot",
         "walking",
         "full-body blocking"
-      ]
+      ],
+      "preferred_for_host": false
     },
     {
       "key": "chloe-75",
@@ -41,7 +57,8 @@
         "medium shot",
         "waist-up",
         "two-person blocking"
-      ]
+      ],
+      "preferred_for_host": false
     },
     {
       "key": "chloe-50",
@@ -72,7 +89,7 @@
         "picture-in-picture",
         "face reference"
       ],
-      "preferred_for_host": true
+      "preferred_for_host": false
     },
     {
       "key": "chloe-ca",
@@ -80,7 +97,8 @@
       "role": "location",
       "location": "California",
       "width": 2048,
-      "height": 2048
+      "height": 2048,
+      "preferred_for_host": false
     },
     {
       "key": "chloe-hk",
@@ -88,7 +106,8 @@
       "role": "location",
       "location": "Hong Kong",
       "width": 2048,
-      "height": 2048
+      "height": 2048,
+      "preferred_for_host": false
     },
     {
       "key": "chloe-hk-2",
@@ -96,7 +115,8 @@
       "role": "location",
       "location": "Hong Kong",
       "width": 2048,
-      "height": 2048
+      "height": 2048,
+      "preferred_for_host": false
     },
     {
       "key": "chloe-hk-3",
@@ -104,7 +124,8 @@
       "role": "location",
       "location": "Hong Kong",
       "width": 1024,
-      "height": 1024
+      "height": 1024,
+      "preferred_for_host": false
     },
     {
       "key": "chloe-sf",
@@ -112,7 +133,8 @@
       "role": "location",
       "location": "San Francisco",
       "width": 2048,
-      "height": 2048
+      "height": 2048,
+      "preferred_for_host": false
     },
     {
       "key": "chloe-sf-2",
@@ -120,42 +142,48 @@
       "role": "location",
       "location": "San Francisco",
       "width": 1024,
-      "height": 1024
+      "height": 1024,
+      "preferred_for_host": false
     },
     {
       "key": "chloe-side",
       "file": "chloe-side.jpeg",
       "role": "portrait_vertical",
       "width": 768,
-      "height": 1376
+      "height": 1376,
+      "preferred_for_host": false
     },
     {
       "key": "chloe-top",
       "file": "chloe-top.jpeg",
       "role": "portrait_vertical",
       "width": 768,
-      "height": 1376
+      "height": 1376,
+      "preferred_for_host": false
     },
     {
       "key": "chloe-coding-side",
       "file": "chloe-coding-side.jpeg",
       "role": "workspace",
       "width": 768,
-      "height": 1376
+      "height": 1376,
+      "preferred_for_host": false
     },
     {
       "key": "chloe-coding-back",
       "file": "chloe-coding-back.jpeg",
       "role": "workspace",
       "width": 768,
-      "height": 1376
+      "height": 1376,
+      "preferred_for_host": false
     },
     {
       "key": "chloe-video-call",
       "file": "chloe-video-call.jpeg",
       "role": "vertical_call",
       "width": 1536,
-      "height": 2752
+      "height": 2752,
+      "preferred_for_host": false
     }
   ],
   "videos": [
@@ -228,14 +256,14 @@
   ],
   "presets": {
     "host_intro": {
-      "reference": "chloe-50-front",
+      "reference": "chloe-podcast-host",
       "ratio": "16:9",
       "duration": 45,
       "framing": "medium close-up",
       "use": "AINews opening and per-paper host segments"
     },
     "host_pip": {
-      "reference": "chloe-50-front",
+      "reference": "chloe-podcast-host",
       "ratio": "16:9",
       "position": "top-right",
       "use": "replace the paper image while the slide fills the frame"
