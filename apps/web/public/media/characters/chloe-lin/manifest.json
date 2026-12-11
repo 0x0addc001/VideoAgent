@@ -1,0 +1,190 @@
+{
+  "id": "chloe-lin",
+  "name": "Chloe Lin",
+  "version": 1,
+  "source_root": "/Users/jerryli/Documents/Backup/chloe-lin",
+  "updated_at": "2026-12-11",
+  "identity": {
+    "description": "Consistent East Asian creative director in her early 30s; dark tied-back hair, gray fitted t-shirt, blue jeans, gray canvas sneakers.",
+    "wardrobe": "gray fitted t-shirt, blue jeans, gray canvas sneakers",
+    "prompt_en": "Chloe Lin, a consistent East Asian woman in her early 30s, warm and curious expression, natural skin texture, understated creative-director wardrobe, cinematic portrait lighting, stable identity across shots."
+  },
+  "references": [
+    {
+      "key": "chloe-100",
+      "file": "chloe-100%.jpeg",
+      "role": "full_body",
+      "framing": "100%",
+      "width": 2048,
+      "height": 2048,
+      "use": ["wide shot", "walking", "full-body blocking"]
+    },
+    {
+      "key": "chloe-75",
+      "file": "chloe-75%.jpeg",
+      "role": "medium",
+      "framing": "75%",
+      "width": 2048,
+      "height": 2048,
+      "use": ["medium shot", "waist-up", "two-person blocking"]
+    },
+    {
+      "key": "chloe-50",
+      "file": "chloe-50%.png",
+      "role": "portrait",
+      "framing": "50%",
+      "width": 1536,
+      "height": 1536,
+      "use": ["close-up", "talking head", "host intro", "picture-in-picture"],
+      "preferred_for_host": true
+    },
+    {
+      "key": "chloe-ca",
+      "file": "chloe-ca.jpeg",
+      "role": "location",
+      "location": "California",
+      "width": 2048,
+      "height": 2048
+    },
+    {
+      "key": "chloe-hk",
+      "file": "chloe-hk.jpeg",
+      "role": "location",
+      "location": "Hong Kong",
+      "width": 2048,
+      "height": 2048
+    },
+    {
+      "key": "chloe-hk-2",
+      "file": "chloe-hk-2.jpeg",
+      "role": "location",
+      "location": "Hong Kong",
+      "width": 2048,
+      "height": 2048
+    },
+    {
+      "key": "chloe-hk-3",
+      "file": "chloe-hk-3.jpeg",
+      "role": "location",
+      "location": "Hong Kong",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "key": "chloe-sf",
+      "file": "chloe-sf.jpeg",
+      "role": "location",
+      "location": "San Francisco",
+      "width": 2048,
+      "height": 2048
+    },
+    {
+      "key": "chloe-sf-2",
+      "file": "chloe-sf-2.jpeg",
+      "role": "location",
+      "location": "San Francisco",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "key": "chloe-side",
+      "file": "chloe-side.jpeg",
+      "role": "portrait_vertical",
+      "width": 768,
+      "height": 1376
+    },
+    {
+      "key": "chloe-top",
+      "file": "chloe-top.jpeg",
+      "role": "portrait_vertical",
+      "width": 768,
+      "height": 1376
+    },
+    {
+      "key": "chloe-coding-side",
+      "file": "chloe-coding-side.jpeg",
+      "role": "workspace",
+      "width": 768,
+      "height": 1376
+    },
+    {
+      "key": "chloe-coding-back",
+      "file": "chloe-coding-back.jpeg",
+      "role": "workspace",
+      "width": 768,
+      "height": 1376
+    },
+    {
+      "key": "chloe-video-call",
+      "file": "chloe-video-call.jpeg",
+      "role": "vertical_call",
+      "width": 1536,
+      "height": 2752
+    }
+  ],
+  "videos": [
+    {
+      "key": "chloe-self-intro",
+      "file": "chloe-self-intro.mp4",
+      "duration": 10.026667,
+      "width": 1280,
+      "height": 720,
+      "use": ["host intro", "identity reference"]
+    },
+    {
+      "key": "chloe-ca-vlog",
+      "file": "chloe-ca-vlog.mp4",
+      "duration": 10.026667,
+      "width": 1280,
+      "height": 720,
+      "use": ["vlog b-roll", "location"]
+    },
+    {
+      "key": "chloe-hk-vlog",
+      "file": "chloe-hk-vlog.mp4",
+      "duration": 10.026667,
+      "width": 1280,
+      "height": 720,
+      "use": ["vlog b-roll", "location"]
+    },
+    {
+      "key": "chloe-hk-vlog-2",
+      "file": "chloe-hk-vlog-2.mp4",
+      "duration": 10.026667,
+      "width": 1280,
+      "height": 720,
+      "use": ["vlog b-roll", "location"]
+    },
+    {
+      "key": "chloe-video-call-1",
+      "file": "chloe-video-call-1.mp4",
+      "duration": 10.026667,
+      "width": 720,
+      "height": 1280,
+      "use": ["vertical social", "call footage"]
+    },
+    {
+      "key": "chloe-video-call-2",
+      "file": "chloe-video-call-2.mp4",
+      "duration": 10.026667,
+      "width": 720,
+      "height": 1280,
+      "use": ["vertical social", "call footage"]
+    }
+  ],
+  "presets": {
+    "host_intro": {
+      "reference": "chloe-50",
+      "ratio": "16:9",
+      "duration": 45,
+      "framing": "medium close-up",
+      "use": "AINews opening and per-paper host segments"
+    },
+    "host_pip": {
+      "reference": "chloe-50",
+      "ratio": "16:9",
+      "position": "top-right",
+      "use": "replace the paper image while the slide fills the frame"
+    }
+  }
+}
