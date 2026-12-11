@@ -36,7 +36,13 @@ class ModelOption:
 
     @property
     def display(self) -> str:
-        provider = "ComfyUI" if self.provider == "comfyui" else self.provider.title()
+        provider = (
+            "ComfyUI"
+            if self.provider == "comfyui"
+            else "HappyWan"
+            if self.provider == "happywan"
+            else self.provider.title()
+        )
         return f"{provider}/{self.label}"
 
     def estimated_credits(self, duration_seconds: int) -> int:
@@ -174,6 +180,17 @@ VIDEO_MODELS: tuple[ModelOption, ...] = (
     # Alibaba Cloud Model Studio (Wanx)
     _wanx("wan2.6-t2v", "Wan 2.6"),
     _wanx("wan2.7-t2v", "Wan 2.7", tier=3),
+    ModelOption(
+        "happywan",
+        "happywan",
+        "HappyWan",
+        max_duration=45,
+        ratios=("16:9", "9:16", "1:1", "4:3", "3:4", "21:9"),
+        max_references=9,
+        supports_audio=True,
+        credits_per_second=2,
+        quality_tier=3,
+    ),
     _wanx(
         "wan3.0-video-prime",
         "Wan 3.0 Prime",

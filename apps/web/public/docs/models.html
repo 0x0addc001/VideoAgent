@@ -37,6 +37,10 @@
 <a class="toc-link toc-level-2" href="#5-kling-provider">5. Kling provider</a>
 <a class="toc-link toc-level-3" href="#5-1-connect-mcp-oauth">5.1 Connect MCP (OAuth)</a>
 <a class="toc-link toc-level-2" href="#6-wanx-provider-alibaba-cloud-model-studio-tongyi-wanx">6. Wanx provider (Alibaba Cloud Model Studio / Tongyi Wanx)</a>
+<a class="toc-link toc-level-3" href="#6-1-happywan-provider-alibaba-cloud-model-studio-all-in-one-reference">6.1 HappyWan provider (Alibaba Cloud Model Studio / all-in-one reference)</a>
+<a class="toc-link toc-level-3" href="#6-2-comfyui-provider-self-hosted-or-remote">6.2 ComfyUI provider (self-hosted or remote)</a>
+<a class="toc-link toc-level-4" href="#workflow-registry">Workflow registry</a>
+<a class="toc-link toc-level-4" href="#lifecycle">Lifecycle</a>
 <a class="toc-link toc-level-2" href="#7-planner-and-vision-review-llm-provider">7. Planner and vision review (LLM provider)</a>
 <a class="toc-link toc-level-2" href="#8-media-storage">8. Media storage</a>
 <a class="toc-link toc-level-3" href="#8-1-create-the-bucket-and-a-ram-user">8.1 Create the bucket and a RAM user</a>
@@ -99,11 +103,25 @@
 <td>Server API key</td>
 <td><code>VIDEOAGENT_WANX_*</code></td>
 </tr>
+<tr>
+<td><code>happywan</code></td>
+<td>HTTP (Model Studio workspace)</td>
+<td>All-in-one references, text/image-to-video, up to 45s per clip</td>
+<td>Server API key + workspace domain</td>
+<td><code>VIDEOAGENT_HAPPYWAN_*</code></td>
+</tr>
+<tr>
+<td><code>comfyui</code></td>
+<td>HTTP (ComfyUI)</td>
+<td>Allowlisted text/image-to-video workflows</td>
+<td>API key at the reverse proxy</td>
+<td><code>VIDEOAGENT_COMFYUI_*</code></td>
+</tr>
 </tbody></table></div>
 <p>The planner and visual review speak the OpenAI-compatible protocol (DeepSeek, Qwen, and others), and media storage has <code>local</code> and <code>oss</code> backends. Credentials only ever come from environment variables or <code>.env</code>; they never enter the code or the repository.</p>
 <h2 id="2-resolution-order">2. Resolution order</h2>
 <ol>
-<li><code>VIDEOAGENT_VIDEO_PROVIDER</code> selects the default provider (<code>mock</code>, <code>pippit</code>, <code>kling</code>, <code>wanx</code>).</li>
+<li><code>VIDEOAGENT_VIDEO_PROVIDER</code> selects the default provider (<code>mock</code>, <code>pippit</code>, <code>kling</code>, <code>wanx</code>, <code>happywan</code>, <code>comfyui</code>).</li>
 <li>A <code>Provider/Model</code> tag in the project brief (for example <code>Wanx/Wan 2.6</code>) overrides it.</li>
 <li>An explicit <code>provider</code> sent by the client during estimate or generation overrides both.</li>
 <li><code>mock</code> short-circuits to the in-process provider and touches no external service.</li>
@@ -245,6 +263,63 @@ VIDEOAGENT_WANX_TIMEOUT_SECONDS=300</code></pre>
 <p>and local image encoding.</p>
 </ul>
 <p>Image models use two endpoints: <code>wan2.7-image</code> / <code>wan2.7-image-pro</code> call the synchronous <code>/api/v1/services/aigc/multimodal-generation/generation</code>; <code>wanx2.1-t2i-turbo</code> uses the asynchronous <code>/api/v1/services/aigc/text2image/image-synthesis</code>. Both support <strong>text-to-image</strong> only today; pick a Kling image model for reference-image generation.</p>
+<h3 id="6-1-happywan-provider-alibaba-cloud-model-studio-all-in-one-reference">6.1 HappyWan provider (Alibaba Cloud Model Studio / all-in-one reference)</h3>
+<p>HappyWan shares Wanx's async task protocol but requires a <strong>workspace-scoped</strong> Model Studio domain; <code>dashscope.aliyuncs.com</code> is not accepted. A single clip can be up to 45 seconds and can use reference images, videos and audio. This integration currently covers text/image to video with <code>reference_image</code>.</p>
+<pre><code class="language-env">VIDEOAGENT_VIDEO_PROVIDER=happywan
+VIDEOAGENT_HAPPYWAN_API_KEY=sk-...
+VIDEOAGENT_HAPPYWAN_BASE_URL=https://{WorkspaceId}.cn-hongkong.maas.aliyuncs.com
+VIDEOAGENT_HAPPYWAN_MODEL=happywan
+VIDEOAGENT_HAPPYWAN_RESOLUTION=720P
+VIDEOAGENT_HAPPYWAN_TIMEOUT_SECONDS=300</code></pre>
+<ul>
+<li>Model id is <code>happywan</code>; key, endpoint and model must be in the same region.</li>
+<li>Duration is clamped to 2–45s; requests use <code>reference_image</code> (not first frame) to preserve</li>
+<p>Chloe's identity.</p>
+<li>Result URLs expire after 24 hours and are persisted immediately by</li>
+<p><code>materialize_generation_result</code>.</p>
+<li>Missing <code>WorkspaceId</code> fails fast instead of silently falling back to another model.</li>
+<li>Unit tests use <code>httpx.MockTransport</code> for the 45s payload, reference image and task status.</li>
+</ul>
+<h3 id="6-2-comfyui-provider-self-hosted-or-remote">6.2 ComfyUI provider (self-hosted or remote)</h3>
+<p>ComfyUI is an <strong>external renderer</strong>, not a node editor embedded in VideoAgent. The backend submits an allowlisted API-format workflow, polls <code>/history/{prompt_id}</code> and downloads the result into VideoAgent storage. The browser never talks to ComfyUI.</p>
+<pre><code class="language-env">VIDEOAGENT_VIDEO_PROVIDER=comfyui
+VIDEOAGENT_COMFYUI_BASE_URL=http://gpu-box:8188
+VIDEOAGENT_COMFYUI_API_KEY=change-me
+VIDEOAGENT_COMFYUI_API_KEY_HEADER=X-API-Key
+VIDEOAGENT_COMFYUI_WORKFLOW_DIR=.data/comfyui-workflows
+VIDEOAGENT_COMFYUI_WORKFLOW_REGISTRY=workflows.json
+VIDEOAGENT_COMFYUI_MODEL=comfyui-video
+VIDEOAGENT_COMFYUI_TIMEOUT_SECONDS=900
+VIDEOAGENT_COMFYUI_DEFAULT_FPS=16</code></pre>
+<p><code>VIDEOAGENT_COMFYUI_BASE_URL</code> is required. The model appears in <code>GET /providers/models</code> only when the URL is configured. Keep ComfyUI behind a VPN, private network or an authenticated reverse proxy; never expose port <code>8188</code> directly.</p>
+<h4 id="workflow-registry">Workflow registry</h4>
+<p>Export the workflow from ComfyUI with <strong>Save (API Format)</strong> and keep it in the workflow directory. <code>workflows.json</code> maps a model id to the file and the JSON paths that receive VideoAgent parameters:</p>
+<pre><code class="language-json">{
+  &quot;comfyui-video&quot;: {
+    &quot;workflow&quot;: &quot;text2video.json&quot;,
+    &quot;bindings&quot;: {
+      &quot;prompt&quot;: [&quot;6&quot;, &quot;inputs&quot;, &quot;text&quot;],
+      &quot;negative_prompt&quot;: [&quot;7&quot;, &quot;inputs&quot;, &quot;text&quot;],
+      &quot;width&quot;: [&quot;5&quot;, &quot;inputs&quot;, &quot;width&quot;],
+      &quot;height&quot;: [&quot;5&quot;, &quot;inputs&quot;, &quot;height&quot;],
+      &quot;frames&quot;: [&quot;5&quot;, &quot;inputs&quot;, &quot;length&quot;],
+      &quot;fps&quot;: [&quot;5&quot;, &quot;inputs&quot;, &quot;fps&quot;],
+      &quot;seed&quot;: [&quot;3&quot;, &quot;inputs&quot;, &quot;seed&quot;],
+      &quot;reference_image&quot;: [&quot;10&quot;, &quot;inputs&quot;, &quot;image&quot;]
+    }
+  }
+}</code></pre>
+<p>Supported bindings are <code>prompt</code>, <code>negative_prompt</code>, <code>width</code>, <code>height</code>, <code>frames</code>, <code>fps</code>, <code>seed</code>, <code>reference_image</code>, <code>duration_seconds</code>, <code>aspect_ratio</code> and <code>task_type</code>. Bindings are applied by JSON path, never by string replacement. Reference images are uploaded through <code>POST /upload/image</code>; the first reference is used.</p>
+<h4 id="lifecycle">Lifecycle</h4>
+<ol>
+<li><code>POST /prompt</code> with the built workflow; store the returned <code>prompt_id</code>.</li>
+<li>Poll <code>GET /history/{prompt_id}</code>; if it is absent, check <code>GET /queue</code> to distinguish</li>
+<p>running/queued from expired.</p>
+<li>Find the first <code>.mp4</code> or <code>.webm</code> output and download it through <code>GET /view</code>.</li>
+<li>Return a <code>file://</code> URL; <code>materialize_generation_result</code> copies it into media storage.</li>
+<li>Map <code>execution_error</code> to <code>failed</code> and let the existing credit refund path run.</li>
+</ol>
+<p>ComfyUI has no built-in multi-user auth or credit accounting. Run one queue per GPU, restrict the reverse proxy to the VideoAgent backend, allowlist workflows, cap frames and resolution, and pin the model/custom-node versions.</p>
 <h2 id="7-planner-and-vision-review-llm-provider">7. Planner and vision review (LLM provider)</h2>
 <p>Both are OpenAI-compatible: switch vendors with <code>base_url</code>, <code>api_key</code> and <code>model</code>.</p>
 <pre><code class="language-env"># DeepSeek (default)

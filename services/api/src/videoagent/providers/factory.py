@@ -1,6 +1,7 @@
 from videoagent.config import Settings
 from videoagent.providers.base import VideoProvider
 from videoagent.providers.comfyui import ComfyUIProvider, load_workflow_registry
+from videoagent.providers.happywan import HappyWanVideoProvider
 from videoagent.providers.mock import MockVideoProvider
 from videoagent.providers.pippit import PippitVideoProvider
 from videoagent.providers.wanx import WanxVideoProvider
@@ -26,12 +27,29 @@ def build_comfyui_provider(settings: Settings) -> ComfyUIProvider:
     )
 
 
+def build_happywan_provider(settings: Settings) -> HappyWanVideoProvider:
+    if not settings.happywan_base_url:
+        raise ValueError(
+            "Set VIDEOAGENT_HAPPYWAN_BASE_URL to the workspace-scoped "
+            "Model Studio endpoint before selecting happywan."
+        )
+    return HappyWanVideoProvider(
+        api_key=settings.happywan_api_key or settings.wanx_api_key,
+        base_url=settings.happywan_base_url,
+        model=settings.happywan_model,
+        resolution=settings.happywan_resolution,
+        timeout_seconds=settings.happywan_timeout_seconds,
+    )
+
+
 def build_video_provider(settings: Settings) -> VideoProvider:
     mode = settings.video_provider.strip().lower()
     if mode == "mock":
         return MockVideoProvider()
     if mode == "comfyui":
         return build_comfyui_provider(settings)
+    if mode == "happywan":
+        return build_happywan_provider(settings)
     if mode in {"wanx", "dashscope"}:
         return WanxVideoProvider(
             api_key=settings.wanx_api_key,
@@ -41,7 +59,10 @@ def build_video_provider(settings: Settings) -> VideoProvider:
             timeout_seconds=settings.wanx_timeout_seconds,
         )
     if mode not in {"auto", "pippit"}:
-        raise ValueError("VIDEOAGENT_VIDEO_PROVIDER must be auto, pippit, wanx, comfyui, or mock")
+        raise ValueError(
+            "VIDEOAGENT_VIDEO_PROVIDER must be auto, pippit, wanx, "
+            "happywan, comfyui, or mock"
+        )
     return PippitVideoProvider(
         command=settings.pippit_cli_command,
         model=settings.pippit_video_model,

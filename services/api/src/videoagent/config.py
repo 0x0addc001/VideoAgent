@@ -68,6 +68,11 @@ class Settings(BaseSettings):
     wanx_model: str = "wan2.6-t2v"
     wanx_resolution: str | None = None
     wanx_timeout_seconds: int = Field(default=300, ge=10, le=1800)
+    happywan_api_key: str | None = None
+    happywan_base_url: str | None = None
+    happywan_model: str = "happywan"
+    happywan_resolution: str | None = None
+    happywan_timeout_seconds: int = Field(default=300, ge=10, le=1800)
     comfyui_base_url: str | None = None
     comfyui_api_key: str | None = None
     comfyui_api_key_header: str = "X-API-Key"

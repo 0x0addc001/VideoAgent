@@ -13,7 +13,7 @@ def test_catalog_covers_all_providers_and_kinds():
     providers = {option.provider for option in DEFAULT_MODELS}
     kinds = {option.kind for option in DEFAULT_MODELS}
 
-    assert providers == {"kling", "pippit", "wanx"}
+    assert providers == {"kling", "pippit", "wanx", "happywan"}
     assert kinds == {"video", "image"}
 
 
@@ -60,6 +60,7 @@ def test_catalog_includes_alibaba_image_models():
     assert options["wan2.7-image"].provider == "wanx"
     assert options["wan2.7-image"].kind == "image"
     assert options["kling-image-v3_0"].provider == "kling"
+    assert options["happywan"].max_duration == 45
 
 
 @pytest.mark.unit

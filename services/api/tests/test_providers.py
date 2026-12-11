@@ -52,14 +52,18 @@ async def test_model_catalogue_lists_every_provider_without_auth(client):
     assert response.status_code == 200
     items = response.json()["items"]
     providers = {item["provider"] for item in items}
-    assert providers == {"kling", "pippit", "wanx"}
+    assert providers == {"kling", "pippit", "wanx", "happywan"}
     wanx = [item for item in items if item["provider"] == "wanx" and item["kind"] == "video"]
     assert [item["model"] for item in wanx] == [
         "wan2.6-t2v",
         "wan2.7-t2v",
         "wan3.0-video-prime",
     ]
-    assert all(item["display"].startswith(item["provider"].title() + "/") for item in items)
+    labels = {"happywan": "HappyWan"}
+    assert all(
+        item["display"].startswith(labels.get(item["provider"], item["provider"].title()) + "/")
+        for item in items
+    )
 
 
 @pytest.mark.api

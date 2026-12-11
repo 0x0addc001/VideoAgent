@@ -17,13 +17,14 @@
 | `pippit` | CLI 子进程 | 文生/图生视频、任务查询、积分余额 | 服务端 CLI 登录 | `VIDEOAGENT_PIPPIT_*` |
 | `kling` | CLI 或 MCP | 文生/图生视频、动作控制、多模态参考 | 国内版 CLI OAuth 或用户 MCP Token | `VIDEOAGENT_KLING_*` |
 | `wanx` | HTTP（DashScope） | 文生/图生视频、多镜头叙事 | 服务端 API Key | `VIDEOAGENT_WANX_*` |
+| `happywan` | HTTP（百炼业务空间） | 全能参考、文生/图生视频、单段最长 45 秒 | 服务端 API Key + Workspace 域名 | `VIDEOAGENT_HAPPYWAN_*` |
 
 规划器与视觉评审走 OpenAI 兼容协议（DeepSeek、通义千问等），媒体存储有 `local` 与 `oss`
 两种后端。所有凭据只来自环境变量或 `.env`，不进入代码和仓库。
 
 ## 2. 选择与解析顺序
 
-1. `VIDEOAGENT_VIDEO_PROVIDER` 决定默认 Provider（`mock` / `pippit` / `kling` / `wanx`）。
+1. `VIDEOAGENT_VIDEO_PROVIDER` 决定默认 Provider（`mock` / `pippit` / `kling` / `wanx` / `happywan`）。
 2. 项目 Brief 中的 `Provider/模型` 标签（如 `Wanx/Wan 2.6`）优先于默认值。
 3. 前端在估算或生成时显式提交的 `provider` 再次覆盖。
 4. `mock` 模式直接返回 Mock Provider，不访问任何外部服务。
@@ -196,7 +197,28 @@ VIDEOAGENT_WANX_TIMEOUT_SECONDS=300
 `/api/v1/services/aigc/text2image/image-synthesis` 异步任务。两者目前都只支持**文生图**，
 参考图生图请选择 Kling 图片模型。
 
-### 6.1 ComfyUI Provider（本机或远程）
+### 6.1 HappyWan Provider（阿里云百炼 / 全能参考）
+
+HappyWan 与 Wanx 共用异步任务协议，但必须使用**业务空间专属域名**，不能走
+`dashscope.aliyuncs.com`。单段时长上限 45 秒，支持参考图、参考视频和参考音频；
+本项目当前只接通文生/图生视频和 `reference_image`。
+
+```env
+VIDEOAGENT_VIDEO_PROVIDER=happywan
+VIDEOAGENT_HAPPYWAN_API_KEY=sk-...
+VIDEOAGENT_HAPPYWAN_BASE_URL=https://{WorkspaceId}.cn-hongkong.maas.aliyuncs.com
+VIDEOAGENT_HAPPYWAN_MODEL=happywan
+VIDEOAGENT_HAPPYWAN_RESOLUTION=720P
+VIDEOAGENT_HAPPYWAN_TIMEOUT_SECONDS=300
+```
+
+- 模型名固定为 `happywan`；API Key、Endpoint、模型必须属于同一地域。
+- 时长夹到 2–45 秒；生成请求使用 `reference_image`（不是首帧），适合保持 Chloe 身份。
+- 结果 URL 24 小时失效，仍由 `materialize_generation_result` 立即转存。
+- 没有 `WorkspaceId` 时 provider 启动即报配置错误，不会静默退回其他模型。
+- 单测使用 `httpx.MockTransport` 覆盖 45 秒参数、参考图和任务状态。
+
+### 6.2 ComfyUI Provider（本机或远程）
 
 ComfyUI 是**外部渲染器**，不是嵌入 VideoAgent 的节点编辑器。后端提交白名单内的
 API Format workflow，轮询 `/history/{prompt_id}`，再把结果下载到 VideoAgent 的存储。

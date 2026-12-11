@@ -37,6 +37,10 @@
 <a class="toc-link toc-level-2" href="#5-kling-provider">5. Kling Provider</a>
 <a class="toc-link toc-level-3" href="#5-1-连接-mcp-oauth">5.1 连接 MCP（OAuth）</a>
 <a class="toc-link toc-level-2" href="#6-wanx-provider-阿里云百炼-通义万相">6. Wanx Provider（阿里云百炼 / 通义万相）</a>
+<a class="toc-link toc-level-3" href="#6-1-happywan-provider-阿里云百炼-全能参考">6.1 HappyWan Provider（阿里云百炼 / 全能参考）</a>
+<a class="toc-link toc-level-3" href="#6-2-comfyui-provider-本机或远程">6.2 ComfyUI Provider（本机或远程）</a>
+<a class="toc-link toc-level-4" href="#workflow-registry">Workflow registry</a>
+<a class="toc-link toc-level-4" href="#生命周期">生命周期</a>
 <a class="toc-link toc-level-2" href="#7-规划器与视觉评审-llm-provider">7. 规划器与视觉评审（LLM Provider）</a>
 <a class="toc-link toc-level-2" href="#8-媒体存储">8. 媒体存储</a>
 <a class="toc-link toc-level-3" href="#8-1-创建-bucket-与-ram-子账号">8.1 创建 Bucket 与 RAM 子账号</a>
@@ -99,11 +103,18 @@
 <td>服务端 API Key</td>
 <td><code>VIDEOAGENT_WANX_*</code></td>
 </tr>
+<tr>
+<td><code>happywan</code></td>
+<td>HTTP（百炼业务空间）</td>
+<td>全能参考、文生/图生视频、单段最长 45 秒</td>
+<td>服务端 API Key + Workspace 域名</td>
+<td><code>VIDEOAGENT_HAPPYWAN_*</code></td>
+</tr>
 </tbody></table></div>
 <p>规划器与视觉评审走 OpenAI 兼容协议（DeepSeek、通义千问等），媒体存储有 <code>local</code> 与 <code>oss</code> 两种后端。所有凭据只来自环境变量或 <code>.env</code>，不进入代码和仓库。</p>
 <h2 id="2-选择与解析顺序">2. 选择与解析顺序</h2>
 <ol>
-<li><code>VIDEOAGENT_VIDEO_PROVIDER</code> 决定默认 Provider（<code>mock</code> / <code>pippit</code> / <code>kling</code> / <code>wanx</code>）。</li>
+<li><code>VIDEOAGENT_VIDEO_PROVIDER</code> 决定默认 Provider（<code>mock</code> / <code>pippit</code> / <code>kling</code> / <code>wanx</code> / <code>happywan</code>）。</li>
 <li>项目 Brief 中的 <code>Provider/模型</code> 标签（如 <code>Wanx/Wan 2.6</code>）优先于默认值。</li>
 <li>前端在估算或生成时显式提交的 <code>provider</code> 再次覆盖。</li>
 <li><code>mock</code> 模式直接返回 Mock Provider，不访问任何外部服务。</li>
@@ -242,6 +253,60 @@ VIDEOAGENT_WANX_TIMEOUT_SECONDS=300</code></pre>
 <li>单测使用 <code>httpx.MockTransport</code>，覆盖提交、状态映射、错误码和本地图片编码。</li>
 </ul>
 <p>图像模型分两套接口：<code>wan2.7-image</code> / <code>wan2.7-image-pro</code> 走同步的 <code>/api/v1/services/aigc/multimodal-generation/generation</code>；<code>wanx2.1-t2i-turbo</code> 走 <code>/api/v1/services/aigc/text2image/image-synthesis</code> 异步任务。两者目前都只支持<strong>文生图</strong>， 参考图生图请选择 Kling 图片模型。</p>
+<h3 id="6-1-happywan-provider-阿里云百炼-全能参考">6.1 HappyWan Provider（阿里云百炼 / 全能参考）</h3>
+<p>HappyWan 与 Wanx 共用异步任务协议，但必须使用<strong>业务空间专属域名</strong>，不能走 <code>dashscope.aliyuncs.com</code>。单段时长上限 45 秒，支持参考图、参考视频和参考音频； 本项目当前只接通文生/图生视频和 <code>reference_image</code>。</p>
+<pre><code class="language-env">VIDEOAGENT_VIDEO_PROVIDER=happywan
+VIDEOAGENT_HAPPYWAN_API_KEY=sk-...
+VIDEOAGENT_HAPPYWAN_BASE_URL=https://{WorkspaceId}.cn-hongkong.maas.aliyuncs.com
+VIDEOAGENT_HAPPYWAN_MODEL=happywan
+VIDEOAGENT_HAPPYWAN_RESOLUTION=720P
+VIDEOAGENT_HAPPYWAN_TIMEOUT_SECONDS=300</code></pre>
+<ul>
+<li>模型名固定为 <code>happywan</code>；API Key、Endpoint、模型必须属于同一地域。</li>
+<li>时长夹到 2–45 秒；生成请求使用 <code>reference_image</code>（不是首帧），适合保持 Chloe 身份。</li>
+<li>结果 URL 24 小时失效，仍由 <code>materialize_generation_result</code> 立即转存。</li>
+<li>没有 <code>WorkspaceId</code> 时 provider 启动即报配置错误，不会静默退回其他模型。</li>
+<li>单测使用 <code>httpx.MockTransport</code> 覆盖 45 秒参数、参考图和任务状态。</li>
+</ul>
+<h3 id="6-2-comfyui-provider-本机或远程">6.2 ComfyUI Provider（本机或远程）</h3>
+<p>ComfyUI 是<strong>外部渲染器</strong>，不是嵌入 VideoAgent 的节点编辑器。后端提交白名单内的 API Format workflow，轮询 <code>/history/{prompt_id}</code>，再把结果下载到 VideoAgent 的存储。 浏览器不直接访问 ComfyUI。</p>
+<pre><code class="language-env">VIDEOAGENT_VIDEO_PROVIDER=comfyui
+VIDEOAGENT_COMFYUI_BASE_URL=http://gpu-box:8188
+VIDEOAGENT_COMFYUI_API_KEY=change-me
+VIDEOAGENT_COMFYUI_API_KEY_HEADER=X-API-Key
+VIDEOAGENT_COMFYUI_WORKFLOW_DIR=.data/comfyui-workflows
+VIDEOAGENT_COMFYUI_WORKFLOW_REGISTRY=workflows.json
+VIDEOAGENT_COMFYUI_MODEL=comfyui-video
+VIDEOAGENT_COMFYUI_TIMEOUT_SECONDS=900
+VIDEOAGENT_COMFYUI_DEFAULT_FPS=16</code></pre>
+<p>必须配置 <code>VIDEOAGENT_COMFYUI_BASE_URL</code>；只有配置后，模型才会出现在 <code>GET /providers/models</code>。ComfyUI 应放在 VPN、内网或带认证的反向代理后面，不要直接暴露 <code>8188</code>。</p>
+<h4 id="workflow-registry">Workflow registry</h4>
+<p>在 ComfyUI 中用 <strong>Save (API Format)</strong> 导出 workflow，放入 workflow 目录。 <code>workflows.json</code> 把模型 id 映射到文件及参数绑定的 JSON path：</p>
+<pre><code class="language-json">{
+  &quot;comfyui-video&quot;: {
+    &quot;workflow&quot;: &quot;text2video.json&quot;,
+    &quot;bindings&quot;: {
+      &quot;prompt&quot;: [&quot;6&quot;, &quot;inputs&quot;, &quot;text&quot;],
+      &quot;negative_prompt&quot;: [&quot;7&quot;, &quot;inputs&quot;, &quot;text&quot;],
+      &quot;width&quot;: [&quot;5&quot;, &quot;inputs&quot;, &quot;width&quot;],
+      &quot;height&quot;: [&quot;5&quot;, &quot;inputs&quot;, &quot;height&quot;],
+      &quot;frames&quot;: [&quot;5&quot;, &quot;inputs&quot;, &quot;length&quot;],
+      &quot;fps&quot;: [&quot;5&quot;, &quot;inputs&quot;, &quot;fps&quot;],
+      &quot;seed&quot;: [&quot;3&quot;, &quot;inputs&quot;, &quot;seed&quot;],
+      &quot;reference_image&quot;: [&quot;10&quot;, &quot;inputs&quot;, &quot;image&quot;]
+    }
+  }
+}</code></pre>
+<p>支持的绑定：<code>prompt</code>、<code>negative_prompt</code>、<code>width</code>、<code>height</code>、<code>frames</code>、<code>fps</code>、<code>seed</code>、 <code>reference_image</code>、<code>duration_seconds</code>、<code>aspect_ratio</code>、<code>task_type</code>。绑定按 JSON path 写入，不做字符串替换。参考图通过 <code>POST /upload/image</code> 上传，使用第一张。</p>
+<h4 id="生命周期">生命周期</h4>
+<ol>
+<li><code>POST /prompt</code> 提交 workflow，保存返回的 <code>prompt_id</code>；</li>
+<li>轮询 <code>GET /history/{prompt_id}</code>；若为空，再查 <code>GET /queue</code> 区分运行中、排队中或已过期；</li>
+<li>找到第一个 <code>.mp4</code> 或 <code>.webm</code> 输出，通过 <code>GET /view</code> 下载；</li>
+<li>返回 <code>file://</code> URL，由 <code>materialize_generation_result</code> 拷贝到媒体存储；</li>
+<li><code>execution_error</code> 映射为 <code>failed</code>，走现有退款流程。</li>
+</ol>
+<p>ComfyUI 没有内建多用户认证和额度体系。每个 GPU 只跑一个队列，反向代理只允许 VideoAgent 后端访问，workflow 必须白名单，限制帧数和分辨率，并固定模型/custom node 版本。</p>
 <h2 id="7-规划器与视觉评审-llm-provider">7. 规划器与视觉评审（LLM Provider）</h2>
 <p>两者都是 OpenAI 兼容接口，改 <code>base_url</code> + <code>api_key</code> + <code>model</code> 即可切换厂商。</p>
 <pre><code class="language-env"># DeepSeek（默认）

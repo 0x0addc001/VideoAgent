@@ -6,7 +6,7 @@ from videoagent.config import Settings
 from videoagent.errors import AppError
 from videoagent.models import Project, User
 from videoagent.providers.base import VideoProvider
-from videoagent.providers.factory import build_comfyui_provider
+from videoagent.providers.factory import build_comfyui_provider, build_happywan_provider
 from videoagent.providers.kling import KlingVideoProvider
 from videoagent.providers.kling_cli import KlingCLIVideoProvider
 from videoagent.providers.mcp_client import StreamableHTTPToolClient
@@ -33,6 +33,9 @@ async def resolve_video_provider(
 
     if mode == "comfyui":
         return build_comfyui_provider(settings)
+
+    if mode == "happywan":
+        return build_happywan_provider(settings)
 
     if mode in {"wanx", "dashscope"}:
         return WanxVideoProvider(
@@ -69,7 +72,10 @@ async def resolve_video_provider(
 
 
 def selected_project_model(project: Project) -> tuple[str | None, str | None]:
-    match = re.search(r"(?:^|·\s*)(Kling|Pippit|Wanx|ComfyUI|Comfyui)/([^·\n]+)", project.brief)
+    match = re.search(
+        r"(?:^|·\s*)(Kling|Pippit|Wanx|HappyWan|ComfyUI|Comfyui)/([^·\n]+)",
+        project.brief,
+    )
     if match is None:
         return None, None
     provider = match.group(1).lower()
@@ -108,6 +114,8 @@ async def resolve_project_provider(
                 model,
             )
         return default_provider, model
+    if provider_name == "happywan":
+        return build_happywan_provider(settings), model
     if provider_name == "comfyui":
         return build_comfyui_provider(settings), model
     if provider_name == "wanx":

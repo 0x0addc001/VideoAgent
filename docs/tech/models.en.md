@@ -17,6 +17,7 @@ visual review and media storage live here instead of being spread across files.
 | `pippit` | CLI subprocess | Text/image-to-video, task queries, credit balance | Server-owned CLI login | `VIDEOAGENT_PIPPIT_*` |
 | `kling` | CLI or MCP | Text/image-to-video, motion control, ordered multimodal references | China-region CLI OAuth or per-user MCP token | `VIDEOAGENT_KLING_*` |
 | `wanx` | HTTP (DashScope) | Text/image-to-video, multi-shot narration | Server API key | `VIDEOAGENT_WANX_*` |
+| `happywan` | HTTP (Model Studio workspace) | All-in-one references, text/image-to-video, up to 45s per clip | Server API key + workspace domain | `VIDEOAGENT_HAPPYWAN_*` |
 | `comfyui` | HTTP (ComfyUI) | Allowlisted text/image-to-video workflows | API key at the reverse proxy | `VIDEOAGENT_COMFYUI_*` |
 
 The planner and visual review speak the OpenAI-compatible protocol (DeepSeek, Qwen,
@@ -25,7 +26,7 @@ come from environment variables or `.env`; they never enter the code or the repo
 
 ## 2. Resolution order
 
-1. `VIDEOAGENT_VIDEO_PROVIDER` selects the default provider (`mock`, `pippit`, `kling`, `wanx`, `comfyui`).
+1. `VIDEOAGENT_VIDEO_PROVIDER` selects the default provider (`mock`, `pippit`, `kling`, `wanx`, `happywan`, `comfyui`).
 2. A `Provider/Model` tag in the project brief (for example `Wanx/Wan 2.6`) overrides it.
 3. An explicit `provider` sent by the client during estimate or generation overrides both.
 4. `mock` short-circuits to the in-process provider and touches no external service.
@@ -212,7 +213,31 @@ Image models use two endpoints: `wan2.7-image` / `wan2.7-image-pro` call the syn
 asynchronous `/api/v1/services/aigc/text2image/image-synthesis`. Both support **text-to-image**
 only today; pick a Kling image model for reference-image generation.
 
-### 6.1 ComfyUI provider (self-hosted or remote)
+### 6.1 HappyWan provider (Alibaba Cloud Model Studio / all-in-one reference)
+
+HappyWan shares Wanx's async task protocol but requires a **workspace-scoped** Model Studio
+domain; `dashscope.aliyuncs.com` is not accepted. A single clip can be up to 45 seconds and
+can use reference images, videos and audio. This integration currently covers text/image to
+video with `reference_image`.
+
+```env
+VIDEOAGENT_VIDEO_PROVIDER=happywan
+VIDEOAGENT_HAPPYWAN_API_KEY=sk-...
+VIDEOAGENT_HAPPYWAN_BASE_URL=https://{WorkspaceId}.cn-hongkong.maas.aliyuncs.com
+VIDEOAGENT_HAPPYWAN_MODEL=happywan
+VIDEOAGENT_HAPPYWAN_RESOLUTION=720P
+VIDEOAGENT_HAPPYWAN_TIMEOUT_SECONDS=300
+```
+
+- Model id is `happywan`; key, endpoint and model must be in the same region.
+- Duration is clamped to 2–45s; requests use `reference_image` (not first frame) to preserve
+  Chloe's identity.
+- Result URLs expire after 24 hours and are persisted immediately by
+  `materialize_generation_result`.
+- Missing `WorkspaceId` fails fast instead of silently falling back to another model.
+- Unit tests use `httpx.MockTransport` for the 45s payload, reference image and task status.
+
+### 6.2 ComfyUI provider (self-hosted or remote)
 
 ComfyUI is an **external renderer**, not a node editor embedded in VideoAgent. The backend
 submits an allowlisted API-format workflow, polls `/history/{prompt_id}` and downloads the
