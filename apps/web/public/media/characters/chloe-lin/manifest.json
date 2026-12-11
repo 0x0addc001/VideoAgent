@@ -24,7 +24,11 @@
       "framing": "100%",
       "width": 2048,
       "height": 2048,
-      "use": ["wide shot", "walking", "full-body blocking"]
+      "use": [
+        "wide shot",
+        "walking",
+        "full-body blocking"
+      ]
     },
     {
       "key": "chloe-75",
@@ -33,7 +37,11 @@
       "framing": "75%",
       "width": 2048,
       "height": 2048,
-      "use": ["medium shot", "waist-up", "two-person blocking"]
+      "use": [
+        "medium shot",
+        "waist-up",
+        "two-person blocking"
+      ]
     },
     {
       "key": "chloe-50",
@@ -42,7 +50,28 @@
       "framing": "50%",
       "width": 1536,
       "height": 1536,
-      "use": ["close-up", "talking head", "host intro", "picture-in-picture"],
+      "use": [
+        "close-up",
+        "talking head",
+        "host intro",
+        "picture-in-picture"
+      ],
+      "preferred_for_host": false
+    },
+    {
+      "key": "chloe-50-front",
+      "file": "chloe-50-front.jpg",
+      "role": "portrait_front",
+      "framing": "50%",
+      "width": 2048,
+      "height": 2048,
+      "use": [
+        "front-facing close-up",
+        "talking head",
+        "host intro",
+        "picture-in-picture",
+        "face reference"
+      ],
       "preferred_for_host": true
     },
     {
@@ -136,7 +165,10 @@
       "duration": 10.026667,
       "width": 1280,
       "height": 720,
-      "use": ["host intro", "identity reference"]
+      "use": [
+        "host intro",
+        "identity reference"
+      ]
     },
     {
       "key": "chloe-ca-vlog",
@@ -144,7 +176,10 @@
       "duration": 10.026667,
       "width": 1280,
       "height": 720,
-      "use": ["vlog b-roll", "location"]
+      "use": [
+        "vlog b-roll",
+        "location"
+      ]
     },
     {
       "key": "chloe-hk-vlog",
@@ -152,7 +187,10 @@
       "duration": 10.026667,
       "width": 1280,
       "height": 720,
-      "use": ["vlog b-roll", "location"]
+      "use": [
+        "vlog b-roll",
+        "location"
+      ]
     },
     {
       "key": "chloe-hk-vlog-2",
@@ -160,7 +198,10 @@
       "duration": 10.026667,
       "width": 1280,
       "height": 720,
-      "use": ["vlog b-roll", "location"]
+      "use": [
+        "vlog b-roll",
+        "location"
+      ]
     },
     {
       "key": "chloe-video-call-1",
@@ -168,7 +209,10 @@
       "duration": 10.026667,
       "width": 720,
       "height": 1280,
-      "use": ["vertical social", "call footage"]
+      "use": [
+        "vertical social",
+        "call footage"
+      ]
     },
     {
       "key": "chloe-video-call-2",
@@ -176,19 +220,22 @@
       "duration": 10.026667,
       "width": 720,
       "height": 1280,
-      "use": ["vertical social", "call footage"]
+      "use": [
+        "vertical social",
+        "call footage"
+      ]
     }
   ],
   "presets": {
     "host_intro": {
-      "reference": "chloe-50",
+      "reference": "chloe-50-front",
       "ratio": "16:9",
       "duration": 45,
       "framing": "medium close-up",
       "use": "AINews opening and per-paper host segments"
     },
     "host_pip": {
-      "reference": "chloe-50",
+      "reference": "chloe-50-front",
       "ratio": "16:9",
       "position": "top-right",
       "use": "replace the paper image while the slide fills the frame"
