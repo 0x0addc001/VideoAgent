@@ -246,6 +246,19 @@ class ProjectTimeline(Base):
     project: Mapped[Project] = relationship(back_populates="timeline")
 
 
+class TimelineManifestRecord(Base):
+    __tablename__ = "timeline_manifests"
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
+    project_id: Mapped[UUID] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"),
+        index=True,
+    )
+    timeline_checksum: Mapped[str] = mapped_column(String(64), index=True)
+    manifest: Mapped[dict[str, object]] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class Character(Base):
     __tablename__ = "characters"
     __table_args__ = (UniqueConstraint("storyboard_id", "index"),)

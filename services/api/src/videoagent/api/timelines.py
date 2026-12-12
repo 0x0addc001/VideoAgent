@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Annotated
 from uuid import UUID
 
@@ -8,16 +9,24 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from videoagent.api.dependencies import get_current_user, get_session, get_settings
 from videoagent.config import Settings
 from videoagent.errors import AppError
-from videoagent.models import Asset, ProjectTimeline, Shot, Storyboard, User
+from videoagent.models import Asset, ProjectTimeline, Shot, Storyboard, TimelineManifestRecord, User
 from videoagent.schemas import TimelineRead, TimelineRenderRead, TimelineUpdate
+from videoagent.services.media import asset_file
 from videoagent.services.storyboards import load_storyboard, owned_project_or_404
+from videoagent.services.timeline_compile import (
+    TimelineManifest,
+    compile_timeline_manifest,
+    manifest_diff,
+)
 from videoagent.services.timeline_ir import (
     AssetSource,
     GeneratedSource,
     TimelineSpec,
     legacy_timeline_from_shots,
 )
+from videoagent.services.timeline_preview import create_timeline_preview
 from videoagent.services.timeline_render import render_project_timeline
+from videoagent.services.timeline_review import TimelineReview, review_timeline_asset
 
 router = APIRouter(prefix="/projects/{project_id}", tags=["timeline"])
 
@@ -151,6 +160,228 @@ async def put_timeline(
     await session.commit()
     await session.refresh(timeline)
     return _timeline_read(timeline)
+
+
+@router.get("/timeline/manifest", response_model=TimelineManifest)
+async def get_timeline_manifest(
+    project_id: UUID,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> TimelineManifest:
+    await owned_project_or_404(session, project_id, user.id, required_permission="view")
+    timeline = await session.scalar(
+        select(ProjectTimeline).where(ProjectTimeline.project_id == project_id)
+    )
+    if timeline is None:
+        raise AppError(
+            status_code=404,
+            code="TIMELINE_NOT_FOUND",
+            message="The project timeline was not found.",
+        )
+    manifest = await compile_timeline_manifest(
+        session,
+        project_id=project_id,
+        timeline=timeline,
+    )
+    await _persist_manifest(session, project_id=project_id, manifest=manifest)
+    return manifest
+
+
+@router.post("/timeline/review", response_model=TimelineReview)
+async def review_timeline(
+    project_id: UUID,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> TimelineReview:
+    await owned_project_or_404(session, project_id, user.id, required_permission="view")
+    timeline = await session.scalar(
+        select(ProjectTimeline).where(ProjectTimeline.project_id == project_id)
+    )
+    if timeline is None:
+        raise AppError(
+            status_code=404,
+            code="TIMELINE_NOT_FOUND",
+            message="The project timeline was not found.",
+        )
+    asset = await _latest_timeline_asset(session, project_id)
+    if asset is None:
+        raise AppError(
+            status_code=404,
+            code="TIMELINE_RENDER_NOT_FOUND",
+            message="Render the timeline before reviewing it.",
+        )
+    spec = TimelineSpec.model_validate(timeline.spec)
+    expected_duration = max(
+        (clip.start + clip.duration for track in spec.tracks for clip in track.clips),
+        default=0,
+    )
+    expected_audio = any(
+        track.type == "audio" and bool(track.clips) for track in spec.tracks
+    )
+    path = await asset_file(asset, settings)
+    return await review_timeline_asset(
+        path,
+        settings=settings,
+        expected_duration=expected_duration,
+        expected_width=spec.canvas.width,
+        expected_height=spec.canvas.height,
+        expected_audio=expected_audio,
+    )
+
+
+async def _latest_timeline_asset(session: AsyncSession, project_id: UUID) -> Asset | None:
+    return await session.scalar(
+        select(Asset)
+        .where(
+            Asset.project_id == project_id,
+            Asset.kind == "export",
+            Asset.deleted_at.is_(None),
+            Asset.filename.like("%-timeline-%"),
+            ~Asset.filename.like("%-preview.mp4"),
+        )
+        .order_by(Asset.created_at.desc())
+    )
+
+
+async def _persist_manifest(
+    session: AsyncSession,
+    *,
+    project_id: UUID,
+    manifest: TimelineManifest,
+) -> None:
+    existing = await session.scalar(
+        select(TimelineManifestRecord).where(
+            TimelineManifestRecord.project_id == project_id,
+            TimelineManifestRecord.timeline_checksum == manifest.timeline_checksum,
+        )
+    )
+    if existing is None:
+        session.add(
+            TimelineManifestRecord(
+                project_id=project_id,
+                timeline_checksum=manifest.timeline_checksum,
+                manifest=manifest.model_dump(mode="json"),
+            )
+        )
+        await session.commit()
+
+
+@router.get("/timeline/manifest/diff")
+async def get_timeline_manifest_diff(
+    project_id: UUID,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> dict[str, object]:
+    await owned_project_or_404(session, project_id, user.id, required_permission="view")
+    timeline = await session.scalar(
+        select(ProjectTimeline).where(ProjectTimeline.project_id == project_id)
+    )
+    if timeline is None:
+        raise AppError(
+            status_code=404,
+            code="TIMELINE_NOT_FOUND",
+            message="The project timeline was not found.",
+        )
+    current = await compile_timeline_manifest(
+        session,
+        project_id=project_id,
+        timeline=timeline,
+    )
+    await _persist_manifest(session, project_id=project_id, manifest=current)
+    records = (
+        await session.scalars(
+            select(TimelineManifestRecord)
+            .where(TimelineManifestRecord.project_id == project_id)
+            .order_by(TimelineManifestRecord.created_at.desc())
+            .limit(2)
+        )
+    ).all()
+    if len(records) < 2:
+        raise AppError(
+            status_code=409,
+            code="TIMELINE_MANIFEST_HISTORY_MISSING",
+            message="At least two timeline manifests are needed for a diff.",
+        )
+    after = TimelineManifest.model_validate(records[0].manifest)
+    before = TimelineManifest.model_validate(records[1].manifest)
+    return manifest_diff(before, after)
+
+
+@router.post(
+    "/timeline/clips/{clip_id}/regenerate",
+    response_model=TimelineRenderRead,
+    status_code=201,
+)
+async def regenerate_timeline_clip(
+    project_id: UUID,
+    clip_id: str,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> TimelineRenderRead:
+    project = await owned_project_or_404(
+        session, project_id, user.id, required_permission="edit"
+    )
+    timeline = await session.scalar(
+        select(ProjectTimeline).where(ProjectTimeline.project_id == project_id)
+    )
+    if timeline is None:
+        raise AppError(
+            status_code=404,
+            code="TIMELINE_NOT_FOUND",
+            message="The project timeline was not found.",
+        )
+    spec = TimelineSpec.model_validate(timeline.spec)
+    if not any(clip.id == clip_id for track in spec.tracks for clip in track.clips):
+        raise AppError(
+            status_code=404,
+            code="TIMELINE_CLIP_NOT_FOUND",
+            message="The timeline clip was not found.",
+        )
+    manifest = await compile_timeline_manifest(
+        session,
+        project_id=project_id,
+        timeline=timeline,
+    )
+    node = next((item for item in manifest.nodes if item.clip_id == clip_id), None)
+    if node is not None:
+        cache_dir = Path(settings.media_dir).expanduser().resolve() / "timeline-cache"  # noqa: ASYNC240
+        (cache_dir / f"{node.cache_key}.mp4").unlink(missing_ok=True)
+    return await render_project_timeline(
+        session,
+        project=project,
+        timeline=timeline,
+        settings=settings,
+        requested_by=user.id,
+        force=True,
+    )
+
+
+@router.post("/timeline/preview", response_model=TimelineRenderRead, status_code=201)
+async def preview_timeline(
+    project_id: UUID,
+    user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> TimelineRenderRead:
+    project = await owned_project_or_404(
+        session, project_id, user.id, required_permission="view"
+    )
+    source = await _latest_timeline_asset(session, project_id)
+    if source is None:
+        raise AppError(
+            status_code=404,
+            code="TIMELINE_RENDER_NOT_FOUND",
+            message="Render the timeline before creating a preview.",
+        )
+    return await create_timeline_preview(
+        session,
+        project=project,
+        source=source,
+        settings=settings,
+        requested_by=user.id,
+    )
 
 
 @router.post("/timeline/render", response_model=TimelineRenderRead, status_code=201)

@@ -334,7 +334,16 @@ type TimelineClip = {
     text?: string;
     shot_id?: string;
     asset_id?: string;
+    track_id?: string;
   };
+  transform?: {
+    x: number;
+    y: number;
+    width: number | null;
+    height: number | null;
+    opacity: number;
+  };
+  gain_db?: number;
 };
 
 type TimelineTrack = {
@@ -353,6 +362,11 @@ type TimelinePayload = {
     tracks: TimelineTrack[];
   };
   updated_at: string;
+};
+
+type TimelineReview = {
+  checks: { name: string; status: "pass" | "warn" | "fail"; detail: string }[];
+  duration_seconds: number | null;
 };
 
 type VisualReviewMetricKey =
@@ -2228,8 +2242,11 @@ export function ProjectWorkspace({
   const [timelineOpen, setTimelineOpen] = useState(false);
   const [timeline, setTimeline] = useState<TimelinePayload | null>(null);
   const [timelineTitle, setTimelineTitle] = useState("AI Breakfast");
+  const [timelineAssetId, setTimelineAssetId] = useState("");
+  const [timelineMusicId, setTimelineMusicId] = useState(MUSIC_LIBRARY[0]?.id ?? "");
   const [timelineBusy, setTimelineBusy] = useState(false);
   const [timelineError, setTimelineError] = useState<string | null>(null);
+  const [timelineReview, setTimelineReview] = useState<TimelineReview | null>(null);
   const [storyboardVersions, setStoryboardVersions] = useState<
     StoryboardVersion[]
   >([]);
@@ -3049,6 +3066,135 @@ export function ProjectWorkspace({
     }
   }
 
+  async function saveTimelineSpec(spec: TimelinePayload["spec"]) {
+    if (!project || !timeline || timelineBusy) return;
+    setTimelineBusy(true);
+    setTimelineError(null);
+    try {
+      const response = await fetch(`${API_BASE_URL}/projects/${project.id}/timeline`, {
+        method: "PUT",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          spec,
+          expected_version: timeline.version,
+        }),
+      });
+      if (!response.ok) throw new Error("timeline-save-failed");
+      setTimeline((await response.json()) as TimelinePayload);
+    } catch {
+      setTimelineError(
+        locale.startsWith("zh") ? "时间线保存失败。" : "The timeline could not be saved.",
+      );
+    } finally {
+      setTimelineBusy(false);
+    }
+  }
+
+  function reflowTimelineTrack(track: TimelineTrack) {
+    let cursor = 0;
+    for (const clip of [...track.clips].sort((a, b) => a.start - b.start)) {
+      clip.start = cursor;
+      cursor += clip.duration;
+    }
+    track.clips.sort((a, b) => a.start - b.start);
+  }
+
+  async function moveTimelineClip(trackId: string, clipId: string, direction: -1 | 1) {
+    if (!timeline || timelineBusy) return;
+    const spec = structuredClone(timeline.spec);
+    const track = spec.tracks.find((item) => item.id === trackId);
+    if (!track) return;
+    track.clips.sort((a, b) => a.start - b.start);
+    const index = track.clips.findIndex((clip) => clip.id === clipId);
+    const next = index + direction;
+    if (index < 0 || next < 0 || next >= track.clips.length) return;
+    [track.clips[index], track.clips[next]] = [track.clips[next], track.clips[index]];
+    reflowTimelineTrack(track);
+    await saveTimelineSpec(spec);
+  }
+
+  async function trimTimelineClip(trackId: string, clipId: string, delta: number) {
+    if (!timeline || timelineBusy) return;
+    const spec = structuredClone(timeline.spec);
+    const track = spec.tracks.find((item) => item.id === trackId);
+    const clip = track?.clips.find((item) => item.id === clipId);
+    if (!track || !clip) return;
+    clip.duration = Math.max(0.1, Math.round((clip.duration + delta) * 10) / 10);
+    if (track.type === "video") reflowTimelineTrack(track);
+    await saveTimelineSpec(spec);
+  }
+
+  function timelineTrack(spec: TimelinePayload["spec"], type: "video" | "overlay" | "audio") {
+    return spec.tracks.find((track) => track.type === type);
+  }
+
+  async function addTimelineAsset() {
+    if (!timeline || timelineBusy) return;
+    const asset = assets.find((item) => item.id === timelineAssetId);
+    if (!asset) return;
+    const spec = structuredClone(timeline.spec);
+    if (asset.content_type.startsWith("image/")) {
+      const track = timelineTrack(spec, "overlay") ?? {
+        id: "overlay-images",
+        type: "overlay" as const,
+        clips: [],
+      };
+      if (!spec.tracks.includes(track)) spec.tracks.push(track);
+      track.clips.push({
+        id: `image-${Date.now()}`,
+        start: 0,
+        duration: 3,
+        source: { type: "asset", asset_id: asset.id },
+        transform: { x: 24, y: 24, width: 240, height: null, opacity: 1 },
+      });
+    } else if (asset.content_type.startsWith("audio/")) {
+      const track = timelineTrack(spec, "audio") ?? {
+        id: "audio-main",
+        type: "audio" as const,
+        clips: [],
+      };
+      if (!spec.tracks.includes(track)) spec.tracks.push(track);
+      track.clips.push({
+        id: `audio-${Date.now()}`,
+        start: 0,
+        duration: 3,
+        source: { type: "asset", asset_id: asset.id },
+        gain_db: -6,
+      });
+    } else if (asset.content_type.startsWith("video/")) {
+      const track = timelineTrack(spec, "video");
+      if (!track) return;
+      track.clips.push({
+        id: `video-${Date.now()}`,
+        start: track.clips.reduce((end, clip) => Math.max(end, clip.start + clip.duration), 0),
+        duration: 3,
+        source: { type: "asset", asset_id: asset.id },
+      });
+      reflowTimelineTrack(track);
+    }
+    await saveTimelineSpec(spec);
+  }
+
+  async function addTimelineMusic() {
+    if (!timeline || timelineBusy || !timelineMusicId) return;
+    const spec = structuredClone(timeline.spec);
+    const track = timelineTrack(spec, "audio") ?? {
+      id: "audio-main",
+      type: "audio" as const,
+      clips: [],
+    };
+    if (!spec.tracks.includes(track)) spec.tracks.push(track);
+    track.clips.push({
+      id: `music-${Date.now()}`,
+      start: 0,
+      duration: 3,
+      source: { type: "music", track_id: timelineMusicId },
+      gain_db: -18,
+    });
+    await saveTimelineSpec(spec);
+  }
+
   async function addTimelineTitle() {
     if (!project || !timeline || timelineBusy) return;
     const title = timelineTitle.trim();
@@ -3088,6 +3234,48 @@ export function ProjectWorkspace({
     }
   }
 
+  async function previewTimeline() {
+    if (!project || timelineBusy) return;
+    setTimelineBusy(true);
+    setTimelineError(null);
+    try {
+      const response = await fetch(`${API_BASE_URL}/projects/${project.id}/timeline/preview`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!response.ok) throw new Error("timeline-preview-failed");
+      const result = (await response.json()) as { content_url: string };
+      window.open(new URL(result.content_url, API_BASE_URL).toString(), "_blank", "noopener,noreferrer");
+    } catch {
+      setTimelineError(
+        locale.startsWith("zh") ? "预览生成失败。" : "The preview could not be created.",
+      );
+    } finally {
+      setTimelineBusy(false);
+    }
+  }
+
+  async function regenerateTimelineClip(clipId: string) {
+    if (!project || timelineBusy) return;
+    setTimelineBusy(true);
+    setTimelineError(null);
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/projects/${project.id}/timeline/clips/${encodeURIComponent(clipId)}/regenerate`,
+        { method: "POST", credentials: "include" },
+      );
+      if (!response.ok) throw new Error("timeline-clip-regenerate-failed");
+      const result = (await response.json()) as { content_url: string };
+      window.open(new URL(result.content_url, API_BASE_URL).toString(), "_blank", "noopener,noreferrer");
+    } catch {
+      setTimelineError(
+        locale.startsWith("zh") ? "片段重建失败。" : "The clip could not be regenerated.",
+      );
+    } finally {
+      setTimelineBusy(false);
+    }
+  }
+
   async function renderTimeline() {
     if (!project || timelineBusy) return;
     setTimelineBusy(true);
@@ -3100,6 +3288,13 @@ export function ProjectWorkspace({
       if (!response.ok) throw new Error("timeline-render-failed");
       const result = (await response.json()) as { content_url: string };
       window.open(new URL(result.content_url, API_BASE_URL).toString(), "_blank", "noopener,noreferrer");
+      const reviewResponse = await fetch(
+        `${API_BASE_URL}/projects/${project.id}/timeline/review`,
+        { method: "POST", credentials: "include" },
+      );
+      if (reviewResponse.ok) {
+        setTimelineReview((await reviewResponse.json()) as TimelineReview);
+      }
     } catch {
       setTimelineError(
         locale.startsWith("zh") ? "时间线渲染失败。" : "The timeline could not be rendered.",
@@ -6704,19 +6899,83 @@ export function ProjectWorkspace({
                         <span>{track.clips.length} clips</span>
                       </div>
                       <div className="mt-2 flex min-h-8 gap-1 overflow-x-auto">
-                        {track.clips.map((clip) => (
-                          <div
-                            className="flex min-w-24 items-center rounded-md border border-[#1677ff]/25 bg-[#1677ff]/10 px-2 py-1 text-[11px] text-[#b9e1ff]"
-                            key={clip.id}
-                            title={`${clip.source.type} · ${clip.start}s–${clip.start + clip.duration}s`}
-                          >
-                            {clip.source.text || clip.source.type}
+                        {track.clips.map((clip, clipIndex) => (
+                          <div className="flex items-center gap-1" key={clip.id}>
+                            <button
+                              aria-label="Regenerate clip"
+                              className="rounded border border-white/10 px-1.5 py-1 text-[11px] text-white/55 disabled:opacity-25"
+                              disabled={timelineBusy}
+                              onClick={() => void regenerateTimelineClip(clip.id)}
+                              type="button"
+                            >
+                              ↻
+                            </button>
+                            <button
+                              aria-label="Move clip earlier"
+                              className="rounded border border-white/10 px-1.5 py-1 text-[11px] text-white/55 disabled:opacity-25"
+                              disabled={timelineBusy || clipIndex === 0}
+                              onClick={() => void moveTimelineClip(track.id, clip.id, -1)}
+                              type="button"
+                            >
+                              ←
+                            </button>
+                            <div
+                              className="flex min-w-24 items-center rounded-md border border-[#1677ff]/25 bg-[#1677ff]/10 px-2 py-1 text-[11px] text-[#b9e1ff]"
+                              title={`${clip.source.type} · ${clip.start}s–${clip.start + clip.duration}s`}
+                            >
+                              {clip.source.text || clip.source.type}
+                              <span className="ml-2 text-white/35">{clip.duration.toFixed(1)}s</span>
+                            </div>
+                            <button
+                              aria-label="Move clip later"
+                              className="rounded border border-white/10 px-1.5 py-1 text-[11px] text-white/55 disabled:opacity-25"
+                              disabled={timelineBusy || clipIndex === track.clips.length - 1}
+                              onClick={() => void moveTimelineClip(track.id, clip.id, 1)}
+                              type="button"
+                            >
+                              →
+                            </button>
+                            <button
+                              aria-label="Shorten clip"
+                              className="rounded border border-white/10 px-1.5 py-1 text-[11px] text-white/55 disabled:opacity-25"
+                              disabled={timelineBusy || clip.duration <= 0.1}
+                              onClick={() => void trimTimelineClip(track.id, clip.id, -0.5)}
+                              type="button"
+                            >
+                              −
+                            </button>
+                            <button
+                              aria-label="Lengthen clip"
+                              className="rounded border border-white/10 px-1.5 py-1 text-[11px] text-white/55 disabled:opacity-25"
+                              disabled={timelineBusy}
+                              onClick={() => void trimTimelineClip(track.id, clip.id, 0.5)}
+                              type="button"
+                            >
+                              +
+                            </button>
                           </div>
                         ))}
                       </div>
                     </div>
                   ))}
                 </div>
+                {timelineReview ? (
+                  <div className="mt-3 rounded-lg border border-white/10 bg-black/20 p-3 text-[11px] text-white/60">
+                    <p className="mb-2 uppercase tracking-[0.12em] text-white/35">
+                      {locale.startsWith("zh") ? "确定性审查" : "Deterministic review"}
+                    </p>
+                    <div className="space-y-1">
+                      {timelineReview.checks.map((check) => (
+                        <p key={check.name}>
+                          <span className={check.status === "pass" ? "text-emerald-300" : check.status === "warn" ? "text-amber-300" : "text-red-300"}>
+                            {check.status}
+                          </span>{" "}
+                          {check.name}: {check.detail}
+                        </p>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
                 <div className="mt-5 flex flex-wrap items-end gap-2">
                   <label className="min-w-56 flex-1 text-[11px] text-white/38">
                     <span>{locale.startsWith("zh") ? "添加标题卡" : "Add title card"}</span>
@@ -6734,6 +6993,67 @@ export function ProjectWorkspace({
                   >
                     <Plus className="mr-1 inline h-3.5 w-3.5" />
                     {locale.startsWith("zh") ? "添加" : "Add"}
+                  </button>
+                </div>
+                <div className="mt-3 flex flex-wrap items-end gap-2">
+                  <label className="min-w-52 flex-1 text-[11px] text-white/38">
+                    <span>{locale.startsWith("zh") ? "添加素材" : "Add asset"}</span>
+                    <select
+                      className="mt-1 w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-[13px] text-white outline-none"
+                      onChange={(event) => setTimelineAssetId(event.target.value)}
+                      value={timelineAssetId}
+                    >
+                      <option value="">{locale.startsWith("zh") ? "选择图片/视频/音频" : "Choose image / video / audio"}</option>
+                      {assets
+                        .filter((asset) =>
+                          ["image/", "video/", "audio/"].some((prefix) =>
+                            asset.content_type.startsWith(prefix),
+                          ),
+                        )
+                        .map((asset) => (
+                          <option key={asset.id} value={asset.id}>
+                            {asset.filename} · {asset.content_type}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                  <button
+                    className="rounded-lg border border-[#1677ff]/30 px-3 py-2 text-[12px] font-semibold text-[#a8ddff] disabled:opacity-35"
+                    disabled={timelineBusy || !timelineAssetId}
+                    onClick={() => void addTimelineAsset()}
+                    type="button"
+                  >
+                    {locale.startsWith("zh") ? "加入时间线" : "Add to timeline"}
+                  </button>
+                  <label className="min-w-44 text-[11px] text-white/38">
+                    <span>{locale.startsWith("zh") ? "音乐" : "Music"}</span>
+                    <select
+                      className="mt-1 w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-[13px] text-white outline-none"
+                      onChange={(event) => setTimelineMusicId(event.target.value)}
+                      value={timelineMusicId}
+                    >
+                      {MUSIC_LIBRARY.map((track) => (
+                        <option key={track.id} value={track.id}>{track.title}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    className="rounded-lg border border-[#1677ff]/30 px-3 py-2 text-[12px] font-semibold text-[#a8ddff] disabled:opacity-35"
+                    disabled={timelineBusy}
+                    onClick={() => void addTimelineMusic()}
+                    type="button"
+                  >
+                    {locale.startsWith("zh") ? "加入音乐" : "Add music"}
+                  </button>
+                </div>
+                <div className="mt-3 flex flex-wrap items-end gap-2">
+                  <button
+                    className="rounded-lg border border-[#1677ff]/30 px-3 py-2 text-[12px] font-semibold text-[#a8ddff] disabled:opacity-35"
+                    disabled={timelineBusy}
+                    onClick={() => void previewTimeline()}
+                    type="button"
+                  >
+                    {locale.startsWith("zh") ? "预览" : "Preview"}
                   </button>
                   <button
                     className="rounded-lg bg-[#1677ff] px-3 py-2 text-[12px] font-semibold text-white disabled:opacity-35"
