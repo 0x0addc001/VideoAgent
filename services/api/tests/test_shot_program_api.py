@@ -68,6 +68,19 @@ async def test_shot_program_can_be_saved_and_lowered(client):
     assert body["supports_control_video"] is False
     assert "control preview only" in body["control_video_policy"]
 
+    comfy = await client.post(f"{path}/lower?provider=comfyui")
+    assert comfy.status_code == 200
+    assert comfy.json()["supports_control_video"] is True
+    assert comfy.json()["control_video_policy"] == "control-video"
+
+    preview = await client.post(f"{path}/control-preview")
+    assert preview.status_code == 201, preview.text
+    assert preview.json()["filename"].endswith("-control-preview.mp4")
+    content = await client.get(preview.json()["content_url"])
+    assert content.status_code == 200
+    assert content.headers["content-type"].startswith("video/mp4")
+    assert len(content.content) > 1000
+
 
 @pytest.mark.api
 async def test_shot_program_rejects_duration_and_unknown_targets(client):
