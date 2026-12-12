@@ -342,6 +342,25 @@ class Shot(Base):
     storyboard: Mapped[Storyboard] = relationship(back_populates="shots")
 
 
+class ShotProgram(Base):
+    __tablename__ = "shot_programs"
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
+    shot_id: Mapped[UUID] = mapped_column(
+        ForeignKey("shots.id", ondelete="CASCADE"),
+        unique=True,
+        index=True,
+    )
+    program: Mapped[dict[str, object]] = mapped_column(JSON, default=dict)
+    compiler_version: Mapped[str] = mapped_column(String(32), default="shot-ir-v1")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utcnow,
+        onupdate=utcnow,
+    )
+
+
 class StoryboardVersion(Base):
     __tablename__ = "storyboard_versions"
     __table_args__ = (UniqueConstraint("project_id", "revision"),)
